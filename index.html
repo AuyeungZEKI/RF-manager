@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>参考文献管理器</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f5f8;--panel:#fff;--panel-2:#f7f8fa;--hover:#f4f7fd;--text:#1b2230;--muted:#6b7485;--line:#e3e7ee;--line-strong:#cfd5df;--accent:#2f5bea;--accent-soft:#e8eeff;--accent-text:#fff;--ok:#1d7a4c;--ok-soft:#e6f5ec;--warn:#9a5b00;--warn-soft:#fff3dc;--danger:#c0362c;--danger-soft:#fdecea;--radius:12px;--shadow:0 1px 2px rgba(16,24,40,.05),0 4px 14px rgba(16,24,40,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--panel:#171a21;--panel-2:#1d212a;--hover:#1f2431;--text:#e9edf4;--muted:#98a2b3;--line:#2a303c;--line-strong:#3a4250;--accent:#7f9cff;--accent-soft:#1f2b4d;--accent-text:#0f1115;--ok:#5fd29a;--ok-soft:#163a28;--warn:#ffc56b;--warn-soft:#3a2c14;--danger:#ff8f86;--danger-soft:#47201d;--shadow:none}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+.app{height:100dvh;display:flex;flex-direction:column;gap:12px;padding:16px 20px calc(16px + env(safe-area-inset-bottom,0px));max-width:1880px;margin:0 auto}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:18px;margin:0;font-weight:700;white-space:nowrap}
+.logo{width:32px;height:32px;border-radius:9px;background:var(--accent);color:var(--accent-text);display:grid;place-items:center;font-weight:800}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
+.pill.on{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.pill.on::before{background:var(--ok)}
+.pill.warn{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+.pill.warn::before{background:var(--warn)}
+.group{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.group-label{color:var(--muted);font-size:12px;font-weight:600}
+.sep{width:1px;height:24px;background:var(--line-strong);margin:0 2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color .15s,color .15s,background .15s;text-decoration:none;color:inherit}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+.btn.primary:hover{filter:brightness(1.07);color:var(--accent-text)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--panel-2);color:var(--accent)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.danger:hover{background:var(--danger-soft)}
+.btn.attention{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+.btn.sm{height:28px;padding:0 9px;font-size:12px;border-radius:7px}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn:focus-visible,.icon-btn:focus-visible,summary:focus-visible,.pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select,input[type=text],input[type=search],input[type=number]{height:36px;border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);padding:0 10px;outline:none;min-width:0}
+textarea{border:1px solid var(--line-strong);border-radius:9px;background:var(--panel);padding:7px 10px;outline:none}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.profile-select{width:240px}
+.status{color:var(--muted);font-size:12px}
+.status.is-dirty{color:var(--warn)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.toolbar{padding:12px;display:flex;flex-direction:column;gap:10px}
+.toolbar-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.filters{display:grid;grid-template-columns:minmax(200px,2fr) repeat(5,minmax(100px,1fr)) auto;gap:8px}
+.counts{color:var(--muted);font-size:13px}
+.counts b{color:var(--text);font-variant-numeric:tabular-nums}
+.menu{position:relative}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:42px;z-index:60;min-width:170px;padding:6px;background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.menu-pop button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;background:none;border-radius:7px;cursor:pointer}
+.menu-pop button:hover{background:var(--hover)}
+.menu-pop .danger-text{color:var(--danger)}
+.table-wrap{flex:1;min-height:0;overflow:auto;position:relative}
+table{width:100%;min-width:1080px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+thead th{position:sticky;top:0;z-index:3;background:var(--panel-2);color:var(--muted);font-size:12px;font-weight:600;text-align:left;padding:10px 8px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;background:var(--panel)}
+tbody tr:hover td{background:var(--hover)}
+.c-drag{width:44px}.c-seq{width:56px}.c-check{width:76px}.c-pos{width:250px}.c-lang{width:84px}.c-type{width:150px}.c-act{width:182px}
+th.c-check,th.c-seq,td.c-check,td.c-seq,td.c-drag{text-align:center}
+td.c-seq{font-weight:700;font-variant-numeric:tabular-nums;padding-top:15px}
+td.c-check{padding-top:16px}
+td.c-drag{padding-top:12px}
+tr.uncited td.c-seq{color:var(--muted)}
+.handle{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--muted);cursor:grab;user-select:none;letter-spacing:-2px}
+.handle:hover{background:var(--panel-2);color:var(--text)}
+.ref{display:block;width:100%;min-height:36px;resize:vertical;line-height:1.6;field-sizing:content;border-color:transparent;background:transparent;overflow-wrap:anywhere}
+.ref:hover{border-color:var(--line-strong)}
+.ref:focus{background:var(--panel)}
+.badge{display:inline-block;margin:4px 0 0 10px;font-size:11px;padding:1px 7px;border-radius:6px;background:var(--warn-soft);color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding-top:4px}
+.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+.add-pos{height:26px;padding:0 8px;font-size:12px;border:1px dashed var(--line-strong);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.add-pos:hover{color:var(--accent);border-color:var(--accent)}
+td.c-type select,td.c-lang select{width:100%;font-size:13px;padding:0 4px 0 8px}
+.acts{display:flex;gap:4px;flex-wrap:nowrap;padding-top:2px}
+.icon-btn{width:30px;height:30px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;color:var(--muted);padding:0;flex:none;font-size:13px}
+.icon-btn:hover{color:var(--accent);border-color:var(--accent)}
+.icon-btn.cite{color:var(--accent);border-color:var(--accent-soft);background:var(--accent-soft);font-weight:800}
+.icon-btn.cite:hover{border-color:var(--accent)}
+.icon-btn.del:hover{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.icon-btn:disabled{opacity:.35;cursor:not-allowed}
+tr.dragging td{opacity:.4}
+tr.drop-before td{box-shadow:inset 0 2px 0 var(--accent)}
+tr.drop-after td{box-shadow:inset 0 -2px 0 var(--accent)}
+tr.flash td{animation:flash 1.6s ease}
+@keyframes flash{0%,40%{background:var(--accent-soft)}100%{background:var(--panel)}}
+.empty{padding:64px 20px;text-align:center;color:var(--muted)}
+.empty p{margin:0 0 6px}
+.empty .group{justify-content:center;margin-top:14px}
+.hint{color:var(--muted);font-size:12px;margin:0}
+dialog{width:min(640px,calc(100% - 24px));max-height:88dvh;padding:0;border:1px solid var(--line-strong);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 30px 80px rgba(0,0,0,.28)}
+dialog[open]{display:flex;flex-direction:column}
+dialog.wide{width:min(960px,calc(100% - 24px))}
+dialog.small{width:min(440px,calc(100% - 24px))}
+dialog::backdrop{background:rgba(10,14,22,.5)}
+.dlg-head,.dlg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;flex:none}
+.dlg-head{border-bottom:1px solid var(--line);align-items:flex-start}
+.dlg-head h2{margin:0 0 2px;font-size:17px}
+.dlg-foot{border-top:1px solid var(--line);flex-wrap:wrap}
+.dlg-foot.end{justify-content:flex-end}
+.dlg-body{padding:14px 18px;overflow:auto;flex:1;min-height:0}
+.ask-msg{margin:0 0 10px;line-height:1.6;white-space:pre-line}
+#askInput{width:100%}
+.pos-options{display:flex;flex-direction:column;gap:6px}
+.pos-option{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;padding:9px 10px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.pos-option:hover{background:var(--hover)}
+.pos-option input{margin-top:2px}
+.pos-add{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+.qi-input{width:100%;min-height:120px;resize:vertical;line-height:1.6}
+.qi-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 14px}
+.qi-bar .hint{flex:1 1 320px}
+.qi-list{display:flex;flex-direction:column;gap:8px}
+.qi-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.qi-head b{font-size:13px}
+.qi-item{display:grid;grid-template-columns:20px minmax(0,1fr) 84px 140px;gap:10px;align-items:start;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.qi-item.off{opacity:.55}
+.qi-item input[type=checkbox]{margin-top:9px}
+.qi-ref{display:block;width:100%;resize:vertical;field-sizing:content;min-height:36px;line-height:1.55}
+.qi-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.tag{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag-link{font-size:11px;font-weight:600}
+.qi-empty{padding:18px;text-align:center;border:1px dashed var(--line-strong);border-radius:10px}
+.num{width:80px}
+.check-label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
+.help ol{margin:0;padding-left:20px;line-height:1.8}
+.help li{margin-bottom:6px}
+.help code{font-size:12px;padding:1px 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line)}
+.help h3{font-size:14px;margin:16px 0 6px}
+.help h3:first-child{margin-top:0}
+.help .state{padding:10px 12px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);margin-bottom:12px;font-size:13px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:100;display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);padding:10px 14px;border-radius:10px;background:var(--text);color:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:.2s ease}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:none;color:var(--accent-soft);font-weight:700;cursor:pointer;padding:0}
+@media (max-width:1300px){.c-drag{width:36px}.c-seq{width:48px}.c-check{width:64px}.c-pos{width:200px}.c-lang{width:76px}.c-type{width:132px}.filters{grid-template-columns:repeat(3,minmax(0,1fr))}.filters .search{grid-column:1/-1}}
+@media (max-width:640px){
+  .app{height:auto;min-height:100dvh;padding:12px}
+  .table-wrap{flex:none;max-height:78dvh}
+  .filters{grid-template-columns:1fr}
+  .profile-select{width:auto;flex:1 1 160px}
+  .qi-item{grid-template-columns:20px minmax(0,1fr)}
+  .qi-item select{grid-column:2}
+  input,select,textarea{font-size:16px}
+  .btn{height:40px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo">文</div><h1>参考文献管理器</h1><button class="pill" id="bridgePill" type="button" title="可选的本地助手：连接本机 Zotero（茉莉花）补全中文文献；不连接也能使用基础功能">本地助手未连接</button></div>
+    <div class="group">
+      <span class="group-label">配置</span>
+      <select id="profileSelect" class="profile-select" aria-label="当前配置"></select>
+      <details class="menu" id="profileMenu">
+        <summary class="btn" title="配置管理">管理 ▾</summary>
+        <div class="menu-pop">
+          <button type="button" data-menu="new">新建空白配置</button>
+          <button type="button" data-menu="duplicate">复制当前配置</button>
+          <button type="button" data-menu="rename">重命名当前配置</button>
+          <button type="button" data-menu="delete" class="danger-text">删除当前配置</button>
+        </div>
+      </details>
+      <span class="sep"></span>
+      <button class="btn" id="importConfig" type="button" title="导入 JSON 配置文件">⇪ 导入</button>
+      <button class="btn" id="saveConfig" type="button" title="保存到配置文件（⌘/Ctrl + S）">💾 保存</button>
+      <button class="btn" id="exportConfig" type="button" title="导出一份配置副本">⇩ 导出</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <section class="panel toolbar" aria-label="文献操作与筛选">
+    <div class="toolbar-row">
+      <div class="group">
+        <button class="btn primary" id="quickImport" type="button" title="粘贴标题、著录或 DOI，自动识别并新增（也可在页面空白处直接粘贴）">⚡ 快捷导入</button>
+        <button class="btn" id="addRow" type="button">＋ 新增空行</button>
+        <span class="sep"></span>
+        <button class="btn" id="citedFirst" type="button" title="未引用的文献移到末尾，其余顺序不变">已引用置前</button>
+        <button class="btn" id="zhFirst" type="button" title="中文文献在前、外文文献在后，各自顺序不变">中文在前</button>
+        <button class="btn" id="checkZotero" type="button" title="通过本地助手匹配本机 Zotero：自动勾选已导入项，并为未完整著录的条目补全 GB/T 7714">⟳ 核对 Zotero</button>
+        <button class="btn" id="undo" type="button" title="撤销（⌘/Ctrl + Z）">↶ 撤销</button>
+      </div>
+      <div class="group">
+        <button class="btn ghost" id="copyList" type="button" title="按当前顺序复制全部 GB/T 7714 著录">复制编号列表</button>
+        <button class="btn ghost" id="exportCsv" type="button">导出 CSV</button>
+      </div>
+    </div>
+    <div class="filters">
+      <input class="search" id="search" type="search" placeholder="搜索作者、题名、DOI、位置…" aria-label="搜索">
+      <select id="fCited" aria-label="引用状态"><option value="all">引用：全部</option><option value="yes">已引用</option><option value="no">未引用</option></select>
+      <select id="fZotero" aria-label="Zotero 状态"><option value="all">Zotero：全部</option><option value="yes">已导入 Zotero</option><option value="no">未导入 Zotero</option></select>
+      <select id="fLang" aria-label="语种"><option value="all">语种：全部</option><option value="zh">中文文献</option><option value="en">外文文献</option></select>
+      <select id="fType" aria-label="文献类型"></select>
+      <select id="fPos" aria-label="引用位置"></select>
+      <button class="btn ghost" id="clearFilters" type="button">清除筛选</button>
+    </div>
+    <div class="toolbar-row"><span class="counts" id="counts"></span><span class="status" id="saveStatus"></span></div>
+  </section>
+
+  <section class="panel table-wrap" id="tableWrap">
+    <table>
+      <thead><tr>
+        <th class="c-drag" aria-label="拖动排序"></th>
+        <th class="c-seq">序号</th>
+        <th class="c-ref">参考文献</th>
+        <th class="c-check">已引用</th>
+        <th class="c-pos">引用位置</th>
+        <th class="c-check">Zotero</th>
+        <th class="c-lang">语种</th>
+        <th class="c-type">文献类型</th>
+        <th class="c-act">操作</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden></div>
+  </section>
+</div>
+
+<dialog id="quickDialog" class="wide" aria-labelledby="qiTitle">
+  <div class="dlg-head">
+    <div><h2 id="qiTitle">快捷导入</h2><p class="hint">每行一条，可粘贴文献标题、完整著录（可带 [1] 等序号）或 DOI，自动识别语种与类型并生成新行。</p></div>
+    <button class="icon-btn" type="button" data-close="quickDialog" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <textarea id="qiInput" class="qi-input" aria-label="粘贴文献" placeholder="例如：&#10;历史影像的数字化书写&#10;10.1038/nature14539&#10;[1] 钱锺书. 管锥编[M]. 北京: 中华书局, 1979."></textarea>
+    <div class="qi-bar">
+      <button class="btn" id="qiOnline" type="button">🌐 联网补全</button>
+      <span class="hint" id="qiStatus">补全顺序：① 本机 Zotero（含茉莉花抓取的中文元数据）→ ② 外文走 Crossref → ③ 中文按茉莉花方式检索知网。结果统一生成 GB/T 7714 著录。</span>
+    </div>
+    <div id="qiPreview" class="qi-list"></div>
+  </div>
+  <div class="dlg-foot">
+    <div class="group">
+      <span class="group-label">插入到</span>
+      <select id="qiWhere" aria-label="插入位置"><option value="end">列表末尾</option><option value="start">列表开头</option><option value="after">指定序号之后</option></select>
+      <input id="qiAfter" class="num" type="number" min="1" value="1" aria-label="序号" hidden>
+      <label class="check-label"><input type="checkbox" id="qiCited"> 标记为已引用</label>
+    </div>
+    <div class="group">
+      <button class="btn" type="button" data-close="quickDialog">取消</button>
+      <button class="btn primary" id="qiAdd" type="button" disabled>添加</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="posDialog" aria-labelledby="posTitle">
+  <div class="dlg-head">
+    <div><h2 id="posTitle">引用位置</h2><p class="hint">可多选；新增的位置会加入当前配置的选项列表。</p></div>
+    <button class="icon-btn" type="button" data-close="posDialog" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div id="posOptions" class="pos-options"></div>
+    <div class="pos-add"><input id="posCustom" type="text" placeholder="新增位置，如：第二章 > 第一节 > 一、国内研究"><button class="btn" id="posAddBtn" type="button">添加</button></div>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="posCount"></span>
+    <div class="group"><button class="btn" type="button" data-close="posDialog">取消</button><button class="btn primary" id="posSave" type="button">保存</button></div>
+  </div>
+</dialog>
+
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="dlg-head">
+    <div><h2 id="helpTitle">本地助手：连接 Zotero 与茉莉花</h2><p class="hint">用于中文文献补全、核对 Zotero 导入状态。外文 Crossref 补全无需助手。</p></div>
+    <button class="icon-btn" type="button" data-close="helpDialog" aria-label="关闭">✕</button>
+  </div>
+  <div class="dlg-body help">
+    <div class="state" id="helpState"></div>
+    <h3>这是可选功能</h3>
+    <ol>
+      <li>不装 Zotero、不启动助手也能使用全部基础功能：编辑、排序编号、勾选、筛选、快捷导入、外文 Crossref 补全、复制引用和导入导出。</li>
+      <li>助手连接的是<b>当前这台电脑</b>上的 Zotero，每位用户读取的都是自己的文献库。</li>
+    </ol>
+    <h3>准备工作</h3>
+    <ol>
+      <li>安装 <a href="https://www.zotero.org/download/" target="_blank" rel="noopener">Zotero</a>，以及浏览器插件 Zotero Connector（同一页面下载）。</li>
+      <li>安装中文插件 <a href="https://github.com/l0o0/jasminum/releases/latest" target="_blank" rel="noopener">茉莉花 Jasminum（最新版）</a>：下载 <code>.xpi</code> 文件后，在 Zotero 中依次点「工具 → 插件」，再把文件拖入窗口即可。</li>
+      <li>电脑上需要有 Python 3.7 及以上版本（macOS 已自带）。</li>
+    </ol>
+    <h3>启动</h3>
+    <ol>
+      <li>双击工具目录下的 <code>start-mac.command</code>（Windows 用 <code>start-windows.bat</code>）。</li>
+      <li>浏览器会打开 <code>http://127.0.0.1:23121/</code>，左上角显示「Zotero 已连接」即可使用。</li>
+      <li>不同打开方式的浏览器暂存互不相通：首次通过助手打开时，请先「导入」你的配置文件。</li>
+    </ol>
+    <h3>中文文献补全流程（茉莉花）</h3>
+    <ol>
+      <li>管理器先在本机 Zotero 中按题名/DOI 匹配，命中即用 Zotero 中的元数据生成 GB/T 7714 著录，并自动勾选「Zotero」。</li>
+      <li>未命中时按茉莉花插件的知网接口检索。知网常对程序请求触发「安全验证」，此时会显示「去知网检索」链接。</li>
+      <li>在知网页面用 Zotero Connector 保存（或把 PDF/CAJ 拖进 Zotero，由茉莉花抓取元数据），回到管理器再次点「联网补全」或「核对 Zotero」即可。</li>
+    </ol>
+    <h3>安全说明</h3>
+    <ol>
+      <li>助手只监听本机地址，只读打开 Zotero 数据库，不会修改 Zotero 中的任何内容。</li>
+      <li>关闭助手的终端窗口即可停止。</li>
+    </ol>
+  </div>
+  <div class="dlg-foot end"><button class="btn" id="helpRetry" type="button">重新检测</button><button class="btn primary" type="button" data-close="helpDialog">知道了</button></div>
+</dialog>
+
+<dialog id="askDialog" class="small" aria-labelledby="askTitle">
+  <div class="dlg-head"><h2 id="askTitle"></h2></div>
+  <div class="dlg-body"><p id="askMsg" class="ask-msg"></p><input id="askInput" type="text" hidden></div>
+  <div class="dlg-foot end" id="askFoot"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="core">
+window.RefCore = (() => {
+  "use strict";
+  const TYPE_RE = /\[(J|M|C|D|R|N|S|P|G|A|Z|DB|DS|CP|EB|CM)(?:\/(OL|CD|MT|DK))?\]/;
+  const NUM_RE = /^[\[［]\s*\d+\s*[\]］]/;
+  const CJK = /[\u3400-\u9fff]/;
+  function norm(s) { return String(s || "").normalize("NFKC").toLowerCase().replace(/<[^>]+>/g, "").replace(/[^0-9a-z\u4e00-\u9fff]+/g, ""); }
+  function stripNumber(s) { return String(s || "").replace(/^\s*(?:[\[［]\s*\d+\s*[\]］]|[(（]\s*\d+\s*[)）]|\d{1,3}\s*[.、．)）](?!\d))\s*/, "").trim(); }
+  function detectType(ref) { const m = String(ref || "").match(TYPE_RE); return m ? (m[2] ? m[1] + "/" + m[2] : m[1]) : ""; }
+  function extractDOI(s) { const m = String(s || "").match(/10\.\d{4,9}\/[^\s"<>，。；;]+/i); return m ? m[0].replace(/[.,;)\]]+$/, "") : ""; }
+  function extractTitle(ref) {
+    ref = String(ref || "").trim();
+    const m = ref.match(TYPE_RE);
+    if (m) {
+      const before = ref.slice(0, m.index).trim();
+      const parts = before.split(/[.．]\s+/);
+      return (parts.length > 1 ? parts.slice(1).join(". ") : before).trim();
+    }
+    return ref;
+  }
+  function detectLang(ref) { const t = extractTitle(ref) || ref; return CJK.test(t) ? "zh" : (/[a-z]/i.test(t) ? "en" : "zh"); }
+  function hasLatinTitle(s) { s = String(s || ""); return /[a-z]{3,}/i.test(s) && !CJK.test(s); }
+  function guessType(s) {
+    const t = detectType(s); if (t) return t;
+    if (/学位论文|硕士|博士|thesis|dissertation/i.test(s)) return "D";
+    if (/https?:\/\//i.test(s)) return "EB/OL";
+    return "";
+  }
+  function isDoiOnly(s) { return /^(?:doi[:：]?\s*|https?:\/\/(?:dx\.)?doi\.org\/)?10\.\d{4,9}\/\S+$/i.test(String(s || "").trim()); }
+  function splitEntries(text) {
+    const lines = String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (!lines.some(l => NUM_RE.test(l))) return lines;
+    const out = [];
+    lines.forEach(l => {
+      const prevNumbered = out.length && NUM_RE.test(out[out.length - 1]);
+      if (NUM_RE.test(l) || !prevNumbered || /[.。]$/.test(out[out.length - 1]) || isDoiOnly(l) || TYPE_RE.test(l)) out.push(l);
+      else {
+        const prev = out[out.length - 1];
+        const joiner = CJK.test(prev.slice(-1)) && CJK.test(l[0]) ? "" : " ";
+        out[out.length - 1] = prev + joiner + l;
+      }
+    });
+    return out;
+  }
+  function parseInput(text) {
+    const seen = new Set();
+    return splitEntries(text).map(raw => {
+      let ref = stripNumber(raw);
+      const doiOnly = isDoiOnly(ref);
+      const doi = extractDOI(ref);
+      const type = detectType(ref);
+      let title = doiOnly ? "" : extractTitle(ref);
+      if (!type && !doiOnly) {
+        title = title.replace(/^[“"《「]+/, "").replace(/[”"》」]+$/, "").trim();
+        ref = title;
+      }
+      if (doiOnly) ref = doi;
+      const key = norm(title || doi);
+      const dupInBatch = !!key && seen.has(key);
+      if (key) seen.add(key);
+      return { raw, ref, type: type || guessType(ref), lang: doiOnly ? "en" : detectLang(ref), doi, title, complete: !!type, doiOnly, dupInBatch };
+    });
+  }
+  function stripTags(s) { return String(s || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/\s+/g, " ").trim(); }
+  const pad = n => String(n).padStart(2, "0");
+  function today() { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+
+  /* ---------- GB/T 7714—2015 著录 ---------- */
+  function personName(p) {
+    if (!p) return "";
+    if (p.literal) return p.literal.replace(/[(（][^)）]{1,4}[)）]$/, "").trim();
+    const family = String(p.family || "").replace(/[(（][^)）]{1,4}[)）]$/, "").trim(), given = String(p.given || "").replace(/[(（][^)）]{1,4}[)）]$/, "").trim();
+    if (CJK.test(family + given)) return family + given;
+    const ini = given.split(/[\s.\-]+/).filter(Boolean).map(x => x[0].toUpperCase()).join(" ");
+    return (family.toUpperCase() + (ini ? " " + ini : "")).trim();
+  }
+  function namesGB(list, zh) {
+    const names = (list || []).map(personName).filter(Boolean);
+    if (!names.length) return "";
+    return names.length > 3 ? names.slice(0, 3).join(", ") + (zh ? ", 等" : ", et al") : names.join(", ");
+  }
+  function cleanRef(s) {
+    return s.replace(/\s+/g, " ").replace(/\s+([,.:])/g, "$1").replace(/,\s*,/g, ",").replace(/,\s*\./g, ".").replace(/:\s*\./g, ".").replace(/\.\s*\./g, ".").replace(/\(\)/g, "").trim();
+  }
+  function formatGBT(m) {
+    const zh = CJK.test((m.title || "") + (m.container || ""));
+    const A = namesGB(m.authors, zh), T = (m.title || "").trim().replace(/\s*[：:]\s*/g, ": ").replace(/\s+(——)/g, "$1");
+    if (m.container) m.container = m.container.replace(/[：:]\s*([^：:()（）]{1,12}版)$/, "($1)").replace(/（/g, "(").replace(/）/g, ")");
+    const head = (A ? A + ". " : "") + T;
+    const Y = m.year || "", P = m.pages ? String(m.pages).replace(/--|–|—/g, "-") : "";
+    const pp = (m.place ? m.place + ": " : "") + (m.publisher || "");
+    const pubYear = [pp, Y].filter(Boolean).join(", ");
+    const tr = namesGB(m.translators, zh), ed = namesGB(m.editors, zh);
+    const doi = m.doi ? " DOI: " + m.doi + "." : "";
+    let r;
+    switch (m.kind) {
+      case "J": r = head + "[J]. " + (m.container || "") + ", " + Y + (m.volume ? ", " + m.volume : "") + (m.issue ? "(" + m.issue + ")" : "") + (P ? ": " + P : "") + "."; break;
+      case "D": r = head + "[D]. " + pubYear + "."; break;
+      case "M": r = head + "[M]. " + (tr ? tr + ", 译. " : "") + (m.edition ? m.edition + ". " : "") + pubYear + "."; break;
+      case "MS": r = head + "[M]//" + (ed ? ed + ". " : "") + (m.container || "") + ". " + (tr ? tr + ", 译. " : "") + pubYear + (P ? ": " + P : "") + "."; break;
+      case "C": r = head + "[C]//" + (ed ? ed + ". " : "") + (m.container || m.conference || "") + ". " + pubYear + (P ? ": " + P : "") + "."; break;
+      case "N": r = head + "[N]. " + (m.container || "") + ", " + (m.date || Y) + (P ? "(" + P + ")" : "") + "."; break;
+      case "R": r = head + "[R" + (m.url && !m.publisher ? "/OL" : "") + "]. " + pubYear + "."; break;
+      case "S": r = head + "[S]. " + pubYear + "."; break;
+      case "P": r = head + "[P]. " + (m.number || "") + ". " + (m.date || Y) + "."; break;
+      case "DS": r = head + "[DS/OL]. " + pubYear + "[" + (m.accessDate || today()) + "]. " + (m.url || "") + "."; return cleanRef(r);
+      case "EB": r = head + "[EB/OL]. " + (m.container ? m.container + ", " : "") + "(" + (m.date || Y) + ")[" + (m.accessDate || today()) + "]. " + (m.url || "") + "."; return cleanRef(r);
+      default: r = head + "[Z]. " + [m.container, pubYear].filter(Boolean).join(", ") + ".";
+    }
+    return cleanRef(r) + doi;
+  }
+  const KIND_TYPE = { J: "J", D: "D", M: "M", MS: "M", C: "C", N: "N", R: "R", S: "S", P: "P", DS: "DS", EB: "EB/OL", Z: "Z" };
+  function yearOf(s) { const m = String(s || "").match(/(1[5-9]|20)\d{2}/); return m ? m[0] : ""; }
+  function dateOf(s) { const m = String(s || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m && m[2] !== "00" ? m[1] + "-" + m[2] + (m[3] !== "00" ? "-" + m[3] : "") : yearOf(s); }
+  const Z_KIND = { journalArticle: "J", magazineArticle: "J", thesis: "D", book: "M", bookSection: "MS", encyclopediaArticle: "MS", dictionaryEntry: "MS", conferencePaper: "C", newspaperArticle: "N", report: "R", standard: "S", patent: "P", dataset: "DS", webpage: "EB", blogPost: "EB", forumPost: "EB", preprint: "EB" };
+  function fromZotero(it) {
+    const f = it.fields || {}, kind = Z_KIND[it.itemType] || "Z";
+    const person = c => c.single || !c.first ? { literal: c.last } : (CJK.test(c.last + c.first) ? { literal: c.last + c.first } : { family: c.last, given: c.first });
+    const by = t => (it.creators || []).filter(c => c.type === t).map(person);
+    let authors = by("author"); if (!authors.length) authors = by("bookAuthor").concat(by("inventor"), by("presenter"), by("director"));
+    const m = {
+      kind, authors, translators: by("translator"), editors: by("editor").concat(by("seriesEditor")),
+      title: f.title || "", container: f.publicationTitle || f.bookTitle || f.proceedingsTitle || f.websiteTitle || f.blogTitle || f.forumTitle || "",
+      conference: f.conferenceName || "", year: yearOf(f.date), date: dateOf(f.date), volume: f.volume || "", issue: f.issue || "",
+      pages: f.pages || "", publisher: f.publisher || f.university || f.institution || f.issuingAuthority || "", place: f.place || "",
+      edition: f.edition || "", doi: it.doi || "", url: f.url || "", accessDate: dateOf(f.accessDate), number: f.patentNumber || f.reportNumber || f.number || ""
+    };
+    if (kind === "EB" && !m.container && m.publisher) m.container = m.publisher;
+    const ref = formatGBT(m);
+    return { ref, type: KIND_TYPE[kind], lang: CJK.test(m.title) ? "zh" : "en", doi: m.doi, title: m.title };
+  }
+  const X_KIND = { "journal-article": "J", "proceedings-article": "C", "book-chapter": "MS", "reference-entry": "MS", "book-section": "MS", "book-part": "MS", book: "M", monograph: "M", "edited-book": "M", "reference-book": "M", "book-set": "M", dissertation: "D", report: "R", standard: "S", dataset: "DS", "posted-content": "EB" };
+  function fromCrossref(it) {
+    const kind = X_KIND[it.type] || "Z";
+    const dateObj = it["published-print"] || it.issued || it.published || it["published-online"] || {};
+    const dp = ((dateObj["date-parts"] || [[]])[0] || []).filter(x => x != null);
+    const ppl = list => (list || []).map(a => a.family ? { family: a.family, given: a.given || "" } : { literal: a.name || "" });
+    const doi = it.DOI || "";
+    const m = {
+      kind, authors: ppl(it.author), editors: ppl(it.editor), translators: ppl(it.translator),
+      title: stripTags((it.title || [])[0]), container: stripTags((it["container-title"] || []).slice(-1)[0]),
+      year: dp[0] ? String(dp[0]) : "", date: dp.map(pad).join("-"), volume: it.volume || "", issue: it.issue || "", pages: it.page || "",
+      publisher: kind === "D" ? ((it.institution && it.institution[0] && it.institution[0].name) || it.publisher || "") : (it.publisher || ""),
+      place: it["publisher-location"] || "", doi, url: doi ? "https://doi.org/" + doi : (it.URL || ""), accessDate: today()
+    };
+    if (kind === "J") { m.publisher = ""; m.place = ""; }
+    const ref = formatGBT(m);
+    return { ref, type: KIND_TYPE[kind], lang: CJK.test(m.title) ? "zh" : "en", doi, title: m.title };
+  }
+  function normalizeGBT(ref) {
+    let s = stripNumber(String(ref || "")).replace(/[☆★]+/g, "").replace(/\s+/g, " ").trim();
+    if (s && !/[.。]$/.test(s)) s += ".";
+    return s;
+  }
+  async function fetchJSON(url, ms, opts) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 12000);
+    try { const r = await fetch(url, Object.assign({ signal: ctl.signal, headers: { Accept: "application/json" } }, opts || {})); return r.ok ? await r.json() : null; }
+    finally { clearTimeout(t); }
+  }
+  function words(s) { return stripTags(s).normalize("NFKC").toLowerCase().split(/[^0-9a-z\u4e00-\u9fff]+/).filter(Boolean); }
+  function dice(a, b) {
+    a = norm(a); b = norm(b);
+    if (!a || !b) return 0; if (a === b) return 1; if (a.length < 2 || b.length < 2) return 0;
+    const bg = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    const A = bg(a), B = bg(b); let inter = 0;
+    A.forEach((v, k) => { if (B.has(k)) inter += Math.min(v, B.get(k)); });
+    return 2 * inter / ((a.length - 1) + (b.length - 1));
+  }
+  function titleMatches(query, candidate) {
+    const q = words(query), c = words(candidate);
+    if (q.length < 3 || !c.length) return false;
+    if (q.join(" ") === c.join(" ")) return true;
+    return q[0] === c[0] && Math.abs(q.length - c.length) <= 1 && dice(q.join(""), c.join("")) >= 0.95;
+  }
+  async function lookupDOI(doi) {
+    const j = await fetchJSON("https://api.crossref.org/works/" + encodeURIComponent(doi));
+    return j && j.message ? fromCrossref(j.message) : null;
+  }
+  async function searchTitle(title) {
+    const j = await fetchJSON("https://api.crossref.org/works?rows=5&query.bibliographic=" + encodeURIComponent(title));
+    const items = (j && j.message && j.message.items) || [];
+    const best = items.find(it => words(title).join(" ") === words((it.title || [])[0]).join(" ")) || items.find(it => titleMatches(title, (it.title || [])[0]));
+    return best ? fromCrossref(best) : null;
+  }
+  return { words, norm, stripNumber, detectType, detectLang, extractDOI, extractTitle, hasLatinTitle, guessType, isDoiOnly, splitEntries, parseInput, formatGBT, fromZotero, fromCrossref, normalizeGBT, titleMatches, lookupDOI, searchTitle, fetchJSON, dice };
+})();
+</script>
+
+<script id="app">
+(() => {
+  "use strict";
+  const C = window.RefCore;
+  const $ = s => document.querySelector(s);
+  const LS_PROFILES = "refmgr.v2.profiles", LS_ACTIVE = "refmgr.v2.active";
+  const BRIDGE_PORT = 23121;
+  const BRIDGE = location.port === String(BRIDGE_PORT) && /^https?:$/.test(location.protocol) ? location.origin : "http://127.0.0.1:" + BRIDGE_PORT;
+  const TYPES = [["", "待确认"], ["J", "期刊 [J]"], ["J/OL", "网络期刊 [J/OL]"], ["M", "专著 [M]"], ["C", "会议录 [C]"], ["D", "学位论文 [D]"], ["R", "报告 [R]"], ["R/OL", "网络报告 [R/OL]"], ["N", "报纸 [N]"], ["N/OL", "网络报纸 [N/OL]"], ["S", "标准 [S]"], ["P", "专利 [P]"], ["G", "汇编 [G]"], ["A", "档案 [A]"], ["DS", "数据集 [DS]"], ["EB/OL", "电子资源 [EB/OL]"], ["Z", "其他 [Z]"], ["Z/OL", "网络其他 [Z/OL]"]];
+  const LANGS = [["zh", "中文"], ["en", "外文"]];
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const typeLabel = c => { const t = TYPES.find(x => x[0] === c); return t ? t[1] : "[" + c + "]"; };
+  const langLabel = c => c === "en" ? "外文" : "中文";
+  const typeOptions = sel => (TYPES.some(t => t[0] === sel) ? TYPES : TYPES.concat([[sel, "[" + sel + "]"]])).map(t => '<option value="' + esc(t[0]) + '"' + (t[0] === sel ? " selected" : "") + ">" + esc(t[1]) + "</option>").join("");
+  const langOptions = sel => LANGS.map(l => '<option value="' + l[0] + '"' + (l[0] === sel ? " selected" : "") + ">" + l[1] + "</option>").join("");
+  const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const fieldSizing = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
+  const els = { tbody: $("#tbody"), empty: $("#empty"), wrap: $("#tableWrap"), search: $("#search"), fCited: $("#fCited"), fZotero: $("#fZotero"), fLang: $("#fLang"), fType: $("#fType"), fPos: $("#fPos") };
+  const FILTER_SELECTS = [els.fCited, els.fZotero, els.fLang, els.fType, els.fPos];
+
+  let profiles = {}, activeId = null, history = [];
+  const dirty = {}, fileHandles = {}, savedTo = {};
+  let draggedId = null, editingPosId = null, qiItems = [], qiBusy = false, toastTimer = null, persistTimer = null, editSnap = null;
+  let bridge = { ok: false };
+
+  /* ---------- 存储与配置 ---------- */
+  const makeProfile = (name, data) => ({ id: uid(), name, positions: (data && data.positions) || [], rows: (data && data.rows) || [], updatedAt: Date.now() });
+  const cur = () => profiles[activeId];
+  const normLang = (v, ref) => (v === "zh" || v === "中文" || v === "中文文献") ? "zh" : (v === "en" || v === "外文" || v === "外文文献") ? "en" : C.detectLang(ref);
+  function load() {
+    try { profiles = JSON.parse(localStorage.getItem(LS_PROFILES)) || {}; } catch (e) { profiles = {}; }
+    activeId = localStorage.getItem(LS_ACTIVE);
+    if (!profiles[activeId]) {
+      const ids = Object.keys(profiles);
+      if (ids.length) activeId = ids[0];
+      else { const p = makeProfile("默认配置"); profiles[p.id] = p; activeId = p.id; }
+    }
+    Object.values(profiles).forEach(p => p.rows.forEach(r => { if (r.lang !== "zh" && r.lang !== "en") r.lang = C.detectLang(r.ref); }));
+    persist();
+  }
+  function persist() {
+    try { localStorage.setItem(LS_PROFILES, JSON.stringify(profiles)); localStorage.setItem(LS_ACTIVE, activeId); }
+    catch (e) { toast("浏览器暂存失败，请立即导出配置备份"); }
+    updateStatus();
+  }
+  function updateStatus() {
+    const p = cur(), st = $("#saveStatus");
+    if (dirty[p.id]) st.textContent = "● 有修改尚未保存到文件（浏览器已暂存）";
+    else if (savedTo[p.id]) st.textContent = "✓ " + savedTo[p.id];
+    else st.textContent = "浏览器已暂存";
+    st.classList.toggle("is-dirty", !!dirty[p.id]);
+    $("#saveConfig").classList.toggle("attention", !!dirty[p.id]);
+  }
+  function snapshot() { const p = cur(); history.push(JSON.stringify({ rows: p.rows, positions: p.positions })); if (history.length > 60) history.shift(); }
+  function markChanged() { const p = cur(); p.updatedAt = Date.now(); dirty[p.id] = true; persist(); }
+  function commit(msg, withUndo) { markChanged(); render(); if (msg) toast(msg, withUndo); }
+  function undo() {
+    if (!history.length) { toast("没有可撤销的操作"); return; }
+    const s = JSON.parse(history.pop()), p = cur();
+    p.rows = s.rows; p.positions = s.positions;
+    commit("已撤销上一步");
+  }
+  function toConfig(p) {
+    return { schema: "reference-manager-config", version: 3, name: p.name, exportedAt: new Date().toISOString(), positions: p.positions,
+      rows: p.rows.map(r => ({ id: r.id, ref: r.ref, cited: r.cited, positions: r.positions, zotero: r.zotero, lang: r.lang, type: r.type })) };
+  }
+  function normalizeConfig(data, fallbackName) {
+    const list = Array.isArray(data) ? data : data && data.rows;
+    if (!Array.isArray(list)) throw new Error("文件中没有 rows 文献列表");
+    const rows = list.map(r => {
+      if (typeof r === "string") r = { ref: r };
+      if (!r || typeof r.ref !== "string") throw new Error("存在缺少 ref 字段的条目");
+      const type = r.type === "M-CHAPTER" ? "M" : (typeof r.type === "string" ? r.type : C.detectType(r.ref));
+      return { id: r.id ? String(r.id) : uid(), ref: r.ref, cited: !!r.cited, positions: Array.isArray(r.positions) ? r.positions.map(String) : [], zotero: !!r.zotero, lang: normLang(r.lang, r.ref), type };
+    });
+    const seenIds = new Set();
+    rows.forEach(r => { if (seenIds.has(r.id)) r.id = uid(); seenIds.add(r.id); });
+    const positions = [];
+    (Array.isArray(data && data.positions) ? data.positions : []).concat(...rows.map(r => r.positions)).forEach(x => { x = String(x); if (!positions.includes(x)) positions.push(x); });
+    return { name: (data && typeof data.name === "string" && data.name.trim()) || fallbackName, positions, rows };
+  }
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  const safeName = s => String(s).replace(/[\\/:*?"<>|]+/g, "_").trim() || "参考文献配置";
+  async function writeConfig(remember) {
+    const p = cur(), json = JSON.stringify(toConfig(p), null, 2), name = safeName(p.name) + ".json";
+    let handle = remember ? fileHandles[p.id] : null;
+    try {
+      if (!handle && window.showSaveFilePicker) {
+        handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "参考文献配置", accept: { "application/json": [".json"] } }] });
+        if (remember) fileHandles[p.id] = handle;
+      }
+      if (handle) {
+        const w = await handle.createWritable(); await w.write(json); await w.close();
+        return handle.name;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return null;
+      if (remember) delete fileHandles[p.id];
+    }
+    download(name, json, "application/json;charset=utf-8");
+    return name + "（已下载）";
+  }
+  async function saveToFile() {
+    const where = await writeConfig(true);
+    if (!where) return;
+    const p = cur(); dirty[p.id] = false; savedTo[p.id] = "已保存到 " + where; updateStatus(); toast("配置已保存：" + where);
+  }
+  async function exportCopy() {
+    const where = await writeConfig(false);
+    if (where) toast("已导出配置：" + where);
+  }
+  async function importFile(file) {
+    let cfg;
+    try { cfg = normalizeConfig(JSON.parse(await file.text()), file.name.replace(/\.json$/i, "")); }
+    catch (e) { toast("导入失败：" + e.message); return; }
+    const same = Object.values(profiles).find(p => p.name === cfg.name);
+    let target = null;
+    if (same) {
+      const r = await ask({ title: "已存在同名配置", message: "「" + cfg.name + "」已存在。覆盖它，还是作为新配置导入？", buttons: [{ label: "作为新配置", value: "new" }, { label: "覆盖", value: "over", danger: true }] });
+      if (!r) return;
+      if (r.value === "over") target = same;
+      else cfg.name = cfg.name + "（导入）";
+    }
+    if (!target) { target = makeProfile(cfg.name); profiles[target.id] = target; }
+    target.name = cfg.name; target.rows = cfg.rows; target.positions = cfg.positions; target.updatedAt = Date.now();
+    activeId = target.id; history = []; dirty[target.id] = false; savedTo[target.id] = "已从 " + file.name + " 导入"; delete fileHandles[target.id];
+    persist(); render(); toast("已导入「" + cfg.name + "」，共 " + cfg.rows.length + " 条");
+  }
+
+  /* ---------- 通用对话框 ---------- */
+  function ask(opts) {
+    return new Promise(resolve => {
+      const d = $("#askDialog"), inp = $("#askInput"), foot = $("#askFoot");
+      $("#askTitle").textContent = opts.title || "";
+      $("#askMsg").textContent = opts.message || "";
+      $("#askMsg").hidden = !opts.message;
+      const hasInput = typeof opts.input === "string";
+      inp.hidden = !hasInput; inp.value = hasInput ? opts.input : "";
+      foot.replaceChildren();
+      const mk = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + (cls || ""); b.textContent = label; b.onclick = fn; foot.appendChild(b); return b; };
+      mk("取消", "", () => d.close(""));
+      let primary = null;
+      (opts.buttons || [{ label: "确定", value: "ok", primary: true }]).forEach(bt => {
+        const b = mk(bt.label, bt.primary ? "primary" : bt.danger ? "danger" : "", () => { if (hasInput && !inp.value.trim()) { inp.focus(); return; } d.close(bt.value); });
+        if (bt.primary) primary = b;
+      });
+      inp.onkeydown = e => { if (e.key === "Enter" && primary) { e.preventDefault(); primary.click(); } };
+      d.onclose = () => { const v = d.returnValue; resolve(v ? { value: v, text: inp.value.trim() } : null); };
+      d.returnValue = "";
+      d.showModal();
+      if (hasInput) { inp.focus(); inp.select(); }
+    });
+  }
+  function toast(msg, withUndo) {
+    const t = $("#toast"); t.replaceChildren();
+    const s = document.createElement("span"); s.textContent = msg; t.appendChild(s);
+    if (withUndo) { const b = document.createElement("button"); b.type = "button"; b.textContent = "撤销"; b.onclick = () => { undo(); }; t.appendChild(b); }
+    t.classList.add("show"); clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), withUndo ? 5000 : 2600);
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) {
+      const t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+      t.remove(); return ok;
+    }
+  }
+
+  /* ---------- 本地助手（Zotero / 茉莉花） ---------- */
+  async function checkBridge() {
+    try {
+      const j = await C.fetchJSON(BRIDGE + "/api/status", 1500);
+      bridge = j && j.app === "refmgr-bridge" ? Object.assign({ ok: true }, j) : { ok: false };
+    } catch (e) { bridge = { ok: false }; }
+    renderBridge();
+    return bridge.ok;
+  }
+  function renderBridge() {
+    const pill = $("#bridgePill"), z = bridge.zotero || {};
+    pill.classList.remove("on", "warn");
+    if (!bridge.ok) { pill.textContent = "本地助手未连接"; }
+    else if (!z.available) { pill.textContent = "助手已连接 · 未找到 Zotero 库"; pill.classList.add("warn"); }
+    else { pill.textContent = "Zotero 已连接 · " + z.items + " 条"; pill.classList.add("on"); }
+    const st = $("#helpState");
+    if (!bridge.ok) st.textContent = "当前状态：未检测到本地助手（" + BRIDGE + "）。";
+    else if (!z.available) st.textContent = "当前状态：助手已运行，但未找到 Zotero 数据库（" + (z.dataDir || "") + "）。" + (z.error ? "\n" + z.error : "");
+    else st.textContent = "当前状态：已连接。Zotero 数据目录 " + z.dataDir + "，共 " + z.items + " 个条目" + (z.running ? "，Zotero 正在运行" : "") + "。";
+  }
+  async function zoteroMatch(queries) {
+    const r = await fetch(BRIDGE + "/api/zotero/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queries }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "匹配失败");
+    return j.results;
+  }
+  async function cnkiLookup(title) {
+    const j = await C.fetchJSON(BRIDGE + "/api/cnki?title=" + encodeURIComponent(title), 40000);
+    return j || { ok: false, reason: "network" };
+  }
+  const cnkiSearchUrl = t => "https://kns.cnki.net/kns8s/defaultresult/index?korder=TI&kw=" + encodeURIComponent(t);
+  function showHelp() { renderBridge(); $("#helpDialog").showModal(); }
+
+  /* ---------- 渲染 ---------- */
+  function allPositions() { const p = cur(), out = [...p.positions]; p.rows.forEach(r => (r.positions || []).forEach(x => { if (!out.includes(x)) out.push(x); })); return out; }
+  function shortPos(x) { const parts = String(x).split(/\s*>\s*/); if (parts.length < 2) return x; return parts[0].split(/\s+/)[0] + " · " + parts[parts.length - 1]; }
+  function filtersActive() { return !!els.search.value.trim() || FILTER_SELECTS.some(s => s.value !== "all"); }
+  function resetFilters() { els.search.value = ""; FILTER_SELECTS.forEach(s => s.value = "all"); }
+  function renderProfiles() {
+    const sel = $("#profileSelect");
+    sel.replaceChildren(...Object.values(profiles).map(p => new Option(p.name + "（" + p.rows.length + "）", p.id)));
+    sel.value = activeId;
+  }
+  function renderFilters() {
+    const p = cur(), vT = els.fType.value || "all", vP = els.fPos.value || "all";
+    const used = [...new Set(p.rows.map(r => r.type))];
+    const ordered = TYPES.map(t => t[0]).filter(c => used.includes(c)).concat(used.filter(c => !TYPES.some(t => t[0] === c)));
+    els.fType.replaceChildren(new Option("类型：全部", "all"), ...ordered.map(c => new Option(typeLabel(c), c)));
+    els.fType.value = ordered.includes(vT) ? vT : "all";
+    const pos = allPositions();
+    els.fPos.replaceChildren(new Option("位置：全部", "all"), new Option("（未设置位置）", "__none"), ...pos.map(x => new Option(x, x)));
+    els.fPos.value = (vP === "__none" || pos.includes(vP)) ? vP : "all";
+  }
+  function filtered() {
+    const q = els.search.value.trim().toLowerCase(), fc = els.fCited.value, fz = els.fZotero.value, fl = els.fLang.value, ft = els.fType.value, fp = els.fPos.value;
+    return cur().rows.filter(r => {
+      if (fc !== "all" && r.cited !== (fc === "yes")) return false;
+      if (fz !== "all" && r.zotero !== (fz === "yes")) return false;
+      if (fl !== "all" && r.lang !== fl) return false;
+      if (ft !== "all" && r.type !== ft) return false;
+      if (fp === "__none" && (r.positions || []).length) return false;
+      if (fp !== "all" && fp !== "__none" && !(r.positions || []).includes(fp)) return false;
+      if (q && !(r.ref + " " + typeLabel(r.type) + " " + langLabel(r.lang) + " " + (r.positions || []).join(" ")).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+  function rowHTML(r, i, total) {
+    const n = i + 1, pos = r.positions || [];
+    const chips = pos.map(x => '<span class="chip" title="' + esc(x) + '">' + esc(shortPos(x)) + "</span>").join("");
+    return `<td class="c-drag"><span class="handle" title="拖动排序" aria-hidden="true">⋮⋮</span></td>
+<td class="c-seq">${n}</td>
+<td class="c-ref"><textarea class="ref" rows="1" data-act="ref" spellcheck="false" placeholder="输入或粘贴参考文献…" aria-label="第 ${n} 条参考文献">${esc(r.ref)}</textarea><span class="badge"${C.detectType(r.ref) || !r.ref ? " hidden" : ""}>未完整著录</span></td>
+<td class="c-check"><input type="checkbox" data-act="cited"${r.cited ? " checked" : ""} aria-label="第 ${n} 条已引用"></td>
+<td class="c-pos"><div class="chips">${chips}<button type="button" class="add-pos" data-act="pos">${pos.length ? "编辑" : "＋ 位置"}</button></div></td>
+<td class="c-check"><input type="checkbox" data-act="zotero"${r.zotero ? " checked" : ""} aria-label="第 ${n} 条已导入 Zotero"></td>
+<td class="c-lang"><select data-act="lang" aria-label="第 ${n} 条语种">${langOptions(r.lang)}</select></td>
+<td class="c-type"><select data-act="type" aria-label="第 ${n} 条文献类型">${typeOptions(r.type)}</select></td>
+<td class="c-act"><div class="acts"><button type="button" class="icon-btn" data-act="up" title="上移"${i === 0 ? " disabled" : ""}>↑</button><button type="button" class="icon-btn" data-act="down" title="下移"${i === total - 1 ? " disabled" : ""}>↓</button><button type="button" class="icon-btn" data-act="insert" title="在下方插入空行">＋</button><button type="button" class="icon-btn cite" data-act="cite" title="复制引用（GB/T 7714 著录格式）">❝</button><button type="button" class="icon-btn del" data-act="del" title="删除本行">✕</button></div></td>`;
+  }
+  function autosize(t) { if (fieldSizing) return; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; }
+  function render() {
+    const p = cur();
+    renderProfiles(); renderFilters();
+    const vis = filtered(), index = new Map(p.rows.map((r, i) => [r.id, i]));
+    els.tbody.innerHTML = vis.map(r => '<tr data-id="' + esc(r.id) + '"' + (r.cited ? "" : ' class="uncited"') + ">" + rowHTML(r, index.get(r.id), p.rows.length) + "</tr>").join("");
+    if (!fieldSizing) requestAnimationFrame(() => els.tbody.querySelectorAll("textarea.ref").forEach(autosize));
+    if (!p.rows.length) {
+      els.empty.innerHTML = '<p><b>当前配置还没有文献</b></p><p class="hint">粘贴文献标题、完整著录或 DOI 即可快速新增；也可以导入已有的配置文件。</p><div class="group"><button class="btn primary" type="button" data-empty="quick">⚡ 快捷导入</button><button class="btn" type="button" data-empty="import">⇪ 导入配置</button></div>';
+    } else if (!vis.length) {
+      els.empty.innerHTML = '<p>没有符合筛选条件的文献</p><div class="group"><button class="btn" type="button" data-empty="clear">清除筛选</button></div>';
+    }
+    els.empty.hidden = vis.length > 0;
+    const cnt = f => p.rows.filter(f).length;
+    const inc = cnt(r => r.ref && !C.detectType(r.ref));
+    $("#counts").innerHTML = "显示 <b>" + vis.length + "</b> / " + p.rows.length + " 条 · 中文 <b>" + cnt(r => r.lang === "zh") + "</b> · 外文 <b>" + cnt(r => r.lang === "en") + "</b> · 已引用 <b>" + cnt(r => r.cited) + "</b> · 已入 Zotero <b>" + cnt(r => r.zotero) + "</b>" + (inc ? " · 未完整著录 <b>" + inc + "</b>" : "");
+    $("#undo").disabled = !history.length;
+    $("#clearFilters").hidden = !filtersActive();
+    updateStatus();
+  }
+  const rowById = id => cur().rows.find(r => r.id === id);
+  function moveRow(id, to) {
+    const rows = cur().rows, from = rows.findIndex(r => r.id === id);
+    to = Math.max(0, Math.min(rows.length - 1, to));
+    if (from < 0 || from === to) return;
+    snapshot();
+    const [it] = rows.splice(from, 1); rows.splice(to, 0, it);
+    commit("已移到第 " + (to + 1) + " 条，序号已自动更新");
+  }
+  function insertRows(newRows, at, msg) {
+    snapshot();
+    cur().rows.splice(at, 0, ...newRows);
+    if (filtersActive()) resetFilters();
+    commit(msg, true);
+    requestAnimationFrame(() => {
+      const tr = els.tbody.querySelector('tr[data-id="' + CSS.escape(newRows[0].id) + '"]');
+      if (!tr) return;
+      tr.scrollIntoView({ block: "center", behavior: "smooth" });
+      newRows.forEach(r => { const x = els.tbody.querySelector('tr[data-id="' + CSS.escape(r.id) + '"]'); if (x) x.classList.add("flash"); });
+      if (newRows.length === 1 && !newRows[0].ref) tr.querySelector("textarea").focus();
+    });
+  }
+  const blankRow = () => ({ id: uid(), ref: "", cited: false, positions: [], zotero: false, lang: "zh", type: "" });
+  function reorder(pred, msgDone, msgSame) {
+    const p = cur(), next = p.rows.filter(pred).concat(p.rows.filter(r => !pred(r)));
+    if (next.every((r, i) => r === p.rows[i])) { toast(msgSame); return; }
+    snapshot(); p.rows = next; commit(msgDone, true);
+  }
+
+  /* ---------- 表格交互 ---------- */
+  els.tbody.addEventListener("change", e => {
+    const act = e.target.dataset.act, tr = e.target.closest("tr");
+    if (!tr || !["cited", "zotero", "type", "lang"].includes(act)) return;
+    const r = rowById(tr.dataset.id); if (!r) return;
+    snapshot();
+    if (act === "cited") r.cited = e.target.checked;
+    if (act === "zotero") r.zotero = e.target.checked;
+    if (act === "type") r.type = e.target.value;
+    if (act === "lang") r.lang = e.target.value;
+    commit();
+  });
+  els.tbody.addEventListener("focusin", e => { if (e.target.dataset.act === "ref") editSnap = { value: e.target.value, state: JSON.stringify({ rows: cur().rows, positions: cur().positions }) }; });
+  els.tbody.addEventListener("input", e => {
+    if (e.target.dataset.act !== "ref") return;
+    const tr = e.target.closest("tr"), r = rowById(tr.dataset.id); if (!r) return;
+    r.ref = e.target.value; autosize(e.target);
+    tr.querySelector(".badge").hidden = !r.ref || !!C.detectType(r.ref);
+    if (!r.type && C.detectType(r.ref)) { r.type = C.detectType(r.ref); tr.querySelector('select[data-act="type"]').value = r.type; }
+    clearTimeout(persistTimer); persistTimer = setTimeout(markChanged, 400);
+  });
+  els.tbody.addEventListener("focusout", e => {
+    if (e.target.dataset.act !== "ref" || !editSnap) return;
+    if (e.target.value !== editSnap.value) {
+      history.push(editSnap.state); $("#undo").disabled = false; clearTimeout(persistTimer);
+      const tr = e.target.closest("tr"), r = tr && rowById(tr.dataset.id);
+      if (r && !editSnap.value.trim() && r.ref.trim()) { r.lang = C.detectLang(r.ref); tr.querySelector('select[data-act="lang"]').value = r.lang; }
+      markChanged();
+    }
+    editSnap = null;
+  });
+  els.tbody.addEventListener("click", async e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.closest("tr").dataset.id, rows = cur().rows, i = rows.findIndex(r => r.id === id);
+    switch (b.dataset.act) {
+      case "pos": openPos(id); break;
+      case "up": moveRow(id, i - 1); break;
+      case "down": moveRow(id, i + 1); break;
+      case "insert": insertRows([blankRow()], i + 1, "已在第 " + (i + 2) + " 条插入空行，后续序号已顺延"); break;
+      case "cite": {
+        const r = rows[i], text = C.normalizeGBT(r.ref);
+        if (!text) { toast("这一行还没有内容"); break; }
+        const ok = await copyText("[" + (i + 1) + "] " + text);
+        toast(!ok ? "复制失败，请手动选中文字复制" : C.detectType(r.ref) ? "已复制第 " + (i + 1) + " 条 GB/T 7714 引用" : "已复制第 " + (i + 1) + " 条（尚未完整著录，建议先补全）");
+        break;
+      }
+      case "del": snapshot(); rows.splice(i, 1); commit("已删除第 " + (i + 1) + " 条，后续序号已前移", true); break;
+    }
+  });
+  els.tbody.addEventListener("pointerdown", e => { const h = e.target.closest(".handle"); if (h) h.closest("tr").draggable = true; });
+  document.addEventListener("pointerup", () => { if (!draggedId) els.tbody.querySelectorAll("tr[draggable=true]").forEach(tr => tr.draggable = false); });
+  els.tbody.addEventListener("dragstart", e => {
+    const tr = e.target.closest("tr"); if (!tr || !tr.draggable) { e.preventDefault(); return; }
+    draggedId = tr.dataset.id; tr.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", draggedId);
+  });
+  const clearDrop = () => els.tbody.querySelectorAll(".drop-before,.drop-after").forEach(x => x.classList.remove("drop-before", "drop-after"));
+  els.tbody.addEventListener("dragover", e => {
+    if (!draggedId) return; e.preventDefault();
+    const tr = e.target.closest("tr"); clearDrop();
+    if (!tr || tr.dataset.id === draggedId) return;
+    const rc = tr.getBoundingClientRect(); tr.classList.add(e.clientY < rc.top + rc.height / 2 ? "drop-before" : "drop-after");
+  });
+  els.tbody.addEventListener("drop", e => {
+    if (!draggedId) return; e.preventDefault();
+    const tr = e.target.closest("tr"); clearDrop();
+    if (!tr || tr.dataset.id === draggedId) return;
+    const rows = cur().rows, rc = tr.getBoundingClientRect();
+    let to = rows.findIndex(r => r.id === tr.dataset.id) + (e.clientY < rc.top + rc.height / 2 ? 0 : 1);
+    if (rows.findIndex(r => r.id === draggedId) < to) to--;
+    moveRow(draggedId, to);
+  });
+  els.tbody.addEventListener("dragend", () => { clearDrop(); els.tbody.querySelectorAll("tr").forEach(tr => { tr.classList.remove("dragging"); tr.draggable = false; }); draggedId = null; });
+
+  /* ---------- 引用位置 ---------- */
+  function posOption(text, checked) {
+    const l = document.createElement("label"); l.className = "pos-option";
+    const i = document.createElement("input"); i.type = "checkbox"; i.value = text; i.checked = checked;
+    const s = document.createElement("span"); s.textContent = text;
+    l.append(i, s); return l;
+  }
+  function updPosCount() { $("#posCount").textContent = "已选 " + $("#posOptions").querySelectorAll("input:checked").length + " 项"; }
+  function openPos(id) {
+    editingPosId = id; const r = rowById(id), box = $("#posOptions"), opts = allPositions();
+    box.replaceChildren(...opts.map(x => posOption(x, (r.positions || []).includes(x))));
+    if (!opts.length) { const h = document.createElement("p"); h.className = "hint"; h.dataset.placeholder = "1"; h.textContent = "当前配置还没有位置选项，请在下方添加。"; box.appendChild(h); }
+    $("#posCustom").value = ""; updPosCount(); $("#posDialog").showModal();
+  }
+  $("#posOptions").addEventListener("change", updPosCount);
+  function addCustomPos() {
+    const v = $("#posCustom").value.trim(); if (!v) return;
+    const box = $("#posOptions"), hit = [...box.querySelectorAll("input")].find(x => x.value === v);
+    if (hit) hit.checked = true; else { const ph = box.querySelector("[data-placeholder]"); if (ph) ph.remove(); box.appendChild(posOption(v, true)); }
+    $("#posCustom").value = ""; updPosCount();
+  }
+  $("#posAddBtn").addEventListener("click", addCustomPos);
+  $("#posCustom").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addCustomPos(); } });
+  $("#posSave").addEventListener("click", () => {
+    const r = rowById(editingPosId), p = cur(); if (!r) { $("#posDialog").close(); return; }
+    snapshot();
+    const all = [...$("#posOptions").querySelectorAll("input")].map(x => x.value);
+    all.forEach(x => { if (!p.positions.includes(x)) p.positions.push(x); });
+    r.positions = [...$("#posOptions").querySelectorAll("input:checked")].map(x => x.value);
+    $("#posDialog").close(); commit("引用位置已更新");
+  });
+
+  /* ---------- 快捷导入 ---------- */
+  function isDup(it) {
+    const t = C.norm(it.title || (it.doiOnly ? "" : it.ref)), d = (it.doi || "").toLowerCase();
+    return cur().rows.some(r => {
+      if (d && r.ref.toLowerCase().includes(d)) return true;
+      if (t.length < 4) return false;
+      const rt = C.norm(C.extractTitle(r.ref));
+      return rt === t || (t.length >= 8 && C.norm(r.ref).includes(t));
+    });
+  }
+  const needsOnline = it => !it.complete && !it.tried && (!!it.doi || C.norm(it.title).length >= 4);
+  function parseQuick() {
+    qiItems = C.parseInput($("#qiInput").value).map(e => {
+      const it = Object.assign({ key: uid(), include: true, zotero: false, link: null, state: e.complete ? "完整著录" : e.doiOnly ? "仅 DOI" : "仅标题" }, e);
+      it.dup = isDup(it) || e.dupInBatch;
+      if (it.dup) it.include = false;
+      return it;
+    });
+    renderQuick();
+  }
+  function stateClass(s) { return /完整|补全/.test(s) ? "ok" : /查询|匹配中/.test(s) ? "" : "warn"; }
+  function renderQuick() {
+    const box = $("#qiPreview");
+    if (!qiItems.length) { box.innerHTML = '<p class="hint qi-empty">粘贴后，这里会预览识别结果，可逐条修改或取消勾选。</p>'; updateQuickButtons(); return; }
+    box.innerHTML = '<div class="qi-head"><b>识别结果（' + qiItems.length + ' 条）</b><span class="hint">可直接修改文本、语种与类型</span></div>' + qiItems.map(it =>
+      '<div class="qi-item' + (it.include ? "" : " off") + '" data-key="' + it.key + '">' +
+      '<input type="checkbox" data-qi="include"' + (it.include ? " checked" : "") + ' aria-label="包含此条">' +
+      '<div><textarea class="qi-ref" data-qi="ref" rows="1" aria-label="文献内容">' + esc(it.ref) + '</textarea><div class="qi-tags">' +
+      '<span class="tag ' + stateClass(it.state) + '">' + esc(it.state) + "</span>" +
+      (it.zotero ? '<span class="tag ok">Zotero 已有</span>' : "") +
+      (it.dup ? '<span class="tag warn">可能重复，默认不添加</span>' : "") + (it.doi ? '<span class="tag">DOI</span>' : "") +
+      (it.link ? '<a class="tag-link" href="' + esc(it.link.href) + '" target="_blank" rel="noopener">' + esc(it.link.label) + " ↗</a>" : "") +
+      (it.help ? '<button type="button" class="btn sm" data-qi="help">启动说明</button>' : "") +
+      "</div></div>" +
+      '<select data-qi="lang" aria-label="语种">' + langOptions(it.lang) + "</select>" +
+      '<select data-qi="type" aria-label="文献类型">' + typeOptions(it.type) + "</select></div>").join("");
+    if (!fieldSizing) box.querySelectorAll(".qi-ref").forEach(autosize);
+    updateQuickButtons();
+  }
+  function updateQuickButtons() {
+    const n = qiItems.filter(i => i.include && i.ref.trim()).length;
+    $("#qiAdd").textContent = n ? "添加 " + n + " 条" : "添加";
+    $("#qiAdd").disabled = !n || qiBusy;
+    $("#qiOnline").disabled = qiBusy || !qiItems.some(needsOnline);
+  }
+  function openQuick(text) {
+    $("#qiInput").value = text || ""; $("#qiWhere").value = "end"; $("#qiAfter").hidden = true;
+    $("#qiAfter").max = Math.max(1, cur().rows.length); $("#qiCited").checked = false;
+    $("#qiStatus").textContent = "补全顺序：① 本机 Zotero（含茉莉花抓取的中文元数据）→ ② 外文走 Crossref → ③ 中文按茉莉花方式检索知网。结果统一生成 GB/T 7714 著录。";
+    parseQuick(); $("#quickDialog").showModal(); $("#qiInput").focus();
+    checkBridge();
+  }
+  let qiTimer = null;
+  $("#qiInput").addEventListener("input", () => { clearTimeout(qiTimer); qiTimer = setTimeout(parseQuick, 250); });
+  $("#qiPreview").addEventListener("input", e => {
+    const box = e.target.closest(".qi-item"); if (!box || e.target.dataset.qi !== "ref") return;
+    const it = qiItems.find(x => x.key === box.dataset.key); it.ref = e.target.value; autosize(e.target); updateQuickButtons();
+  });
+  $("#qiPreview").addEventListener("change", e => {
+    const box = e.target.closest(".qi-item"); if (!box) return;
+    const it = qiItems.find(x => x.key === box.dataset.key);
+    if (e.target.dataset.qi === "include") { it.include = e.target.checked; box.classList.toggle("off", !it.include); }
+    if (e.target.dataset.qi === "type") it.type = e.target.value;
+    if (e.target.dataset.qi === "lang") it.lang = e.target.value;
+    updateQuickButtons();
+  });
+  $("#qiPreview").addEventListener("click", e => { if (e.target.closest('[data-qi="help"]')) showHelp(); });
+  $("#qiWhere").addEventListener("change", () => { $("#qiAfter").hidden = $("#qiWhere").value !== "after"; });
+  function applyResult(it, res, state) {
+    it.ref = res.ref; it.type = res.type; it.lang = res.lang || it.lang; it.doi = res.doi || it.doi;
+    it.complete = true; it.state = state; it.link = null; it.help = false;
+    it.dup = isDup(Object.assign({}, it, { title: res.title || it.title })); it.include = !it.dup;
+  }
+  $("#qiOnline").addEventListener("click", async () => {
+    const todo = qiItems.filter(needsOnline); if (!todo.length) return;
+    qiBusy = true; updateQuickButtons();
+    const stat = { zotero: 0, crossref: 0, cnki: 0, miss: 0 };
+    const setStatus = t => { $("#qiStatus").textContent = t; };
+    await checkBridge();
+    // ① 本机 Zotero（含茉莉花数据）
+    if (bridge.ok && bridge.zotero && bridge.zotero.available) {
+      setStatus("① 正在匹配本机 Zotero…");
+      todo.forEach(it => { it.state = "Zotero 匹配中…"; }); renderQuick();
+      try {
+        const res = await zoteroMatch(todo.map(it => ({ title: it.title, doi: it.doi })));
+        res.forEach((m, k) => {
+          const it = todo[k];
+          if (!m) { it.state = "Zotero 未找到"; return; }
+          it.zotero = true;
+          if (m.itemType === "attachment") { it.state = "Zotero 有附件，缺元数据"; return; }
+          applyResult(it, C.fromZotero(m), "已从 Zotero 补全"); it.zotero = true; stat.zotero++;
+        });
+      } catch (e) { todo.forEach(it => { it.state = "Zotero 匹配失败"; }); }
+      renderQuick();
+    }
+    // ② 外文 Crossref / ③ 中文 知网（茉莉花流程）
+    const rest = todo.filter(it => !it.complete);
+    const queue = rest.slice();
+    setStatus("正在联网补全 " + rest.length + " 条…");
+    const worker = async () => {
+      while (queue.length) {
+        const it = queue.shift();
+        const zh = it.lang === "zh" && !it.doi;
+        try {
+          if (!zh) {
+            it.state = "Crossref 查询中…"; renderQuick();
+            const res = it.doi ? await C.lookupDOI(it.doi) : await C.searchTitle(it.title);
+            if (res) { applyResult(it, res, "已从 Crossref 补全"); stat.crossref++; }
+            else { it.state = "Crossref 未找到，保留原文"; stat.miss++; }
+          } else if (!bridge.ok) {
+            it.state = "中文补全需启动本地助手"; it.help = true; it.link = { href: cnkiSearchUrl(it.title), label: "去知网检索" }; stat.miss++;
+          } else {
+            it.state = "知网查询中…"; renderQuick();
+            const r = await cnkiLookup(it.title);
+            if (r.ok && r.gbt) {
+              applyResult(it, { ref: r.gbt, type: C.detectType(r.gbt) || it.type, lang: "zh", title: r.title }, "已从知网补全（茉莉花）"); stat.cnki++;
+            } else {
+              it.state = r.reason === "captcha" ? "知网触发安全验证" : r.reason === "notfound" ? "知网未找到" : "知网查询失败";
+              it.link = { href: r.searchUrl || cnkiSearchUrl(it.title), label: "去知网检索并存入 Zotero" }; stat.miss++;
+            }
+          }
+        } catch (e) { it.state = "联网失败，保留原文"; stat.miss++; }
+        it.tried = true; renderQuick();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    todo.forEach(it => { it.tried = true; });
+    qiBusy = false;
+    setStatus("补全完成：Zotero " + stat.zotero + " 条 · Crossref " + stat.crossref + " 条 · 知网 " + stat.cnki + " 条 · 未补全 " + stat.miss + " 条。" + (stat.miss ? "中文未补全的可点「去知网检索」，用 Zotero Connector 保存后再次补全。" : "请核对补全后的著录信息。"));
+    renderQuick();
+  });
+  $("#qiAdd").addEventListener("click", () => {
+    const pick = qiItems.filter(i => i.include && i.ref.trim()); if (!pick.length) return;
+    const rows = cur().rows, where = $("#qiWhere").value;
+    let at = rows.length;
+    if (where === "start") at = 0;
+    if (where === "after") at = Math.max(0, Math.min(rows.length, parseInt($("#qiAfter").value, 10) || 0));
+    const cited = $("#qiCited").checked;
+    const newRows = pick.map(i => ({ id: uid(), ref: i.ref.trim(), cited, positions: [], zotero: !!i.zotero, lang: i.lang || C.detectLang(i.ref), type: i.type || C.detectType(i.ref) }));
+    $("#quickDialog").close();
+    insertRows(newRows, at, "已新增 " + newRows.length + " 条（第 " + (at + 1) + (newRows.length > 1 ? "–" + (at + newRows.length) : "") + " 条），后续序号已自动更新");
+  });
+
+  /* ---------- 核对 Zotero ---------- */
+  $("#checkZotero").addEventListener("click", async () => {
+    if (!(await checkBridge()) || !bridge.zotero || !bridge.zotero.available) { showHelp(); return; }
+    const p = cur(); if (!p.rows.length) { toast("当前配置还没有文献"); return; }
+    const btn = $("#checkZotero"); btn.disabled = true; btn.textContent = "核对中…";
+    try {
+      const res = await zoteroMatch(p.rows.map(r => ({ title: C.extractTitle(r.ref), doi: C.extractDOI(r.ref) })));
+      snapshot();
+      let found = 0, newly = 0, filled = 0; const missing = [];
+      res.forEach((m, k) => {
+        const r = p.rows[k];
+        if (!m) { if (r.zotero) missing.push(k + 1); return; }
+        found++; if (!r.zotero) { r.zotero = true; newly++; }
+        if (m.itemType !== "attachment" && !C.detectType(r.ref)) {
+          const f = C.fromZotero(m); r.ref = f.ref; r.type = f.type; r.lang = f.lang; filled++;
+        }
+      });
+      commit("Zotero 中找到 " + found + " 条，新勾选 " + newly + " 条，补全著录 " + filled + " 条" + (missing.length ? "；第 " + missing.slice(0, 8).join("、") + (missing.length > 8 ? " 等" : "") + " 条已勾选但未匹配到" : ""), true);
+    } catch (e) { toast("核对失败：" + e.message); }
+    finally { btn.disabled = false; btn.textContent = "⟳ 核对 Zotero"; }
+  });
+
+  /* ---------- 工具栏 ---------- */
+  $("#quickImport").addEventListener("click", () => openQuick(""));
+  $("#addRow").addEventListener("click", () => insertRows([blankRow()], cur().rows.length, "已在末尾新增空行"));
+  $("#citedFirst").addEventListener("click", () => reorder(r => r.cited, "已引用文献已置前，序号已重排", "已是“已引用在前”的顺序"));
+  $("#zhFirst").addEventListener("click", () => reorder(r => r.lang === "zh", "中文文献已置前，序号已重排", "已是“中文在前”的顺序"));
+  $("#undo").addEventListener("click", undo);
+  $("#copyList").addEventListener("click", async () => {
+    const text = cur().rows.map((r, i) => "[" + (i + 1) + "] " + C.normalizeGBT(r.ref)).join("\n");
+    toast((await copyText(text)) ? "已复制 " + cur().rows.length + " 条编号文献" : "复制失败");
+  });
+  $("#exportCsv").addEventListener("click", () => {
+    const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const lines = [["序号", "参考文献", "已引用", "引用位置", "已导入Zotero", "语种", "文献类型"].map(q).join(",")].concat(cur().rows.map((r, i) => [i + 1, r.ref, r.cited ? "是" : "否", (r.positions || []).join(" | "), r.zotero ? "是" : "否", r.lang === "en" ? "外文文献" : "中文文献", typeLabel(r.type)].map(q).join(",")));
+    download(safeName(cur().name) + ".csv", "\ufeff" + lines.join("\n"), "text/csv;charset=utf-8");
+  });
+  els.search.addEventListener("input", render);
+  FILTER_SELECTS.forEach(x => x.addEventListener("change", render));
+  $("#clearFilters").addEventListener("click", () => { resetFilters(); render(); });
+  els.empty.addEventListener("click", e => {
+    const b = e.target.closest("[data-empty]"); if (!b) return;
+    if (b.dataset.empty === "quick") openQuick("");
+    if (b.dataset.empty === "import") $("#importFile").click();
+    if (b.dataset.empty === "clear") $("#clearFilters").click();
+  });
+  $("#bridgePill").addEventListener("click", async () => { await checkBridge(); showHelp(); });
+  $("#helpRetry").addEventListener("click", async () => { const ok = await checkBridge(); toast(ok ? "本地助手已连接" : "仍未检测到本地助手"); });
+
+  /* ---------- 配置 ---------- */
+  $("#profileSelect").addEventListener("change", e => { activeId = e.target.value; history = []; persist(); render(); toast("已切换到「" + cur().name + "」"); });
+  $("#profileMenu").addEventListener("click", async e => {
+    const b = e.target.closest("[data-menu]"); if (!b) return;
+    $("#profileMenu").open = false;
+    const p = cur();
+    if (b.dataset.menu === "new") {
+      const r = await ask({ title: "新建空白配置", input: "新配置", buttons: [{ label: "创建", value: "ok", primary: true }] }); if (!r) return;
+      const n = makeProfile(r.text); profiles[n.id] = n; activeId = n.id; history = []; persist(); render(); toast("已创建「" + n.name + "」");
+    }
+    if (b.dataset.menu === "duplicate") {
+      const r = await ask({ title: "复制当前配置", input: p.name + "（副本）", buttons: [{ label: "复制", value: "ok", primary: true }] }); if (!r) return;
+      const n = makeProfile(r.text, JSON.parse(JSON.stringify({ rows: p.rows, positions: p.positions }))); profiles[n.id] = n; activeId = n.id; history = []; dirty[n.id] = true; persist(); render(); toast("已复制为「" + n.name + "」");
+    }
+    if (b.dataset.menu === "rename") {
+      const r = await ask({ title: "重命名配置", input: p.name, buttons: [{ label: "保存", value: "ok", primary: true }] }); if (!r) return;
+      p.name = r.text; dirty[p.id] = true; persist(); render();
+    }
+    if (b.dataset.menu === "delete") {
+      const r = await ask({ title: "删除当前配置", message: "将从本浏览器中删除「" + p.name + "」（" + p.rows.length + " 条文献）。\n已导出或保存的配置文件不受影响；如需保留，请先导出。", buttons: [{ label: "删除", value: "del", danger: true }] }); if (!r) return;
+      delete profiles[p.id];
+      if (!Object.keys(profiles).length) { const n = makeProfile("默认配置"); profiles[n.id] = n; }
+      activeId = Object.keys(profiles)[0]; history = []; persist(); render(); toast("已删除配置");
+    }
+  });
+  document.addEventListener("click", e => {
+    const m = $("#profileMenu"); if (m.open && !m.contains(e.target)) m.open = false;
+    const c = e.target.closest("[data-close]"); if (c) $("#" + c.dataset.close).close();
+  });
+  $("#importConfig").addEventListener("click", () => $("#importFile").click());
+  $("#importFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); });
+  $("#saveConfig").addEventListener("click", saveToFile);
+  $("#exportConfig").addEventListener("click", exportCopy);
+
+  /* ---------- 快捷键与粘贴 ---------- */
+  const editing = t => !!(t && t.closest && t.closest("input,textarea,select,[contenteditable]"));
+  document.addEventListener("keydown", e => {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); saveToFile(); }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "z" && !editing(e.target) && !document.querySelector("dialog[open]")) { e.preventDefault(); undo(); }
+  });
+  document.addEventListener("paste", e => {
+    if (editing(e.target) || document.querySelector("dialog[open]")) return;
+    const t = (e.clipboardData && e.clipboardData.getData("text")) || "";
+    if (t.trim()) { e.preventDefault(); openQuick(t); }
+  });
+  window.addEventListener("focus", () => { if (!bridge.ok) checkBridge(); });
+
+  load(); render(); checkBridge();
+})();
+</script>
+</body>
+</html>
