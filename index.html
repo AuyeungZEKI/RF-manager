@@ -510,7 +510,7 @@ window.RefCore = (() => {
   const C = window.RefCore;
   const $ = s => document.querySelector(s);
   const LS_PROFILES = "refmgr.v2.profiles", LS_ACTIVE = "refmgr.v2.active";
-  const BRIDGE_PORT = 23121;
+  const BRIDGE_PORT = 23121, BRIDGE_MIN_VERSION = 2;
   const BRIDGE = location.port === String(BRIDGE_PORT) && /^https?:$/.test(location.protocol) ? location.origin : "http://127.0.0.1:" + BRIDGE_PORT;
   const TYPES = [["", "待确认"], ["J", "期刊 [J]"], ["J/OL", "网络期刊 [J/OL]"], ["M", "专著 [M]"], ["C", "会议录 [C]"], ["D", "学位论文 [D]"], ["R", "报告 [R]"], ["R/OL", "网络报告 [R/OL]"], ["N", "报纸 [N]"], ["N/OL", "网络报纸 [N/OL]"], ["S", "标准 [S]"], ["P", "专利 [P]"], ["G", "汇编 [G]"], ["A", "档案 [A]"], ["DS", "数据集 [DS]"], ["EB/OL", "电子资源 [EB/OL]"], ["Z", "其他 [Z]"], ["Z/OL", "网络其他 [Z/OL]"]];
   const LANGS = [["zh", "中文"], ["en", "外文"]];
@@ -690,15 +690,18 @@ window.RefCore = (() => {
     const pill = $("#bridgePill"), z = bridge.zotero || {};
     pill.classList.remove("on", "warn");
     if (!bridge.ok) { pill.textContent = "本地助手未连接"; }
+    else if ((bridge.version || 1) < BRIDGE_MIN_VERSION) { pill.textContent = "助手版本过旧 · 请重启"; pill.classList.add("warn"); }
     else if (!z.available) { pill.textContent = "助手已连接 · 未找到 Zotero 库"; pill.classList.add("warn"); }
     else { pill.textContent = "Zotero 已连接 · " + z.items + " 条"; pill.classList.add("on"); }
     const st = $("#helpState");
     if (!bridge.ok) st.textContent = "当前状态：未检测到本地助手（" + BRIDGE + "）。";
+    else if ((bridge.version || 1) < BRIDGE_MIN_VERSION) st.textContent = "当前状态：正在运行的是旧版助手，读不到 Zotero 中刚导入的文献。请关闭旧的助手终端窗口，再双击启动脚本重新打开。";
     else if (!z.available) st.textContent = "当前状态：助手已运行，但未找到 Zotero 数据库（" + (z.dataDir || "") + "）。" + (z.error ? "\n" + z.error : "");
-    else st.textContent = "当前状态：已连接。Zotero 数据目录 " + z.dataDir + "，共 " + z.items + " 个条目" + (z.running ? "，Zotero 正在运行" : "") + "。";
+    else st.textContent = "当前状态：已连接。Zotero 数据目录 " + z.dataDir + "，共 " + z.items + " 个条目" + (z.running ? "，Zotero 正在运行" : "") + (z.loadedAt ? "，数据读取于 " + z.loadedAt : "") + "。";
   }
+  const bridgeReady = () => bridge.ok && (bridge.version || 1) >= BRIDGE_MIN_VERSION && bridge.zotero && bridge.zotero.available;
   async function zoteroMatch(queries) {
-    const r = await fetch(BRIDGE + "/api/zotero/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queries }) });
+    const r = await fetch(BRIDGE + "/api/zotero/match", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queries, refresh: true }) });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || "匹配失败");
     return j.results;
@@ -991,7 +994,7 @@ window.RefCore = (() => {
     const setStatus = t => { $("#qiStatus").textContent = t; };
     await checkBridge();
     // ① 本机 Zotero（含茉莉花数据）
-    if (bridge.ok && bridge.zotero && bridge.zotero.available) {
+    if (bridgeReady()) {
       setStatus("① 正在匹配本机 Zotero…");
       todo.forEach(it => { it.state = "Zotero 匹配中…"; }); renderQuick();
       try {
@@ -1056,22 +1059,34 @@ window.RefCore = (() => {
 
   /* ---------- 核对 Zotero ---------- */
   $("#checkZotero").addEventListener("click", async () => {
-    if (!(await checkBridge()) || !bridge.zotero || !bridge.zotero.available) { showHelp(); return; }
+    if (!(await checkBridge()) || !bridgeReady()) { showHelp(); return; }
     const p = cur(); if (!p.rows.length) { toast("当前配置还没有文献"); return; }
     const btn = $("#checkZotero"); btn.disabled = true; btn.textContent = "核对中…";
     try {
       const res = await zoteroMatch(p.rows.map(r => ({ title: C.extractTitle(r.ref), doi: C.extractDOI(r.ref) })));
       snapshot();
-      let found = 0, newly = 0, filled = 0; const missing = [];
+      let found = 0, filled = 0; const newly = [], missing = [];
       res.forEach((m, k) => {
         const r = p.rows[k];
-        if (!m) { if (r.zotero) missing.push(k + 1); return; }
-        found++; if (!r.zotero) { r.zotero = true; newly++; }
+        if (!m) { if (r.zotero) missing.push(r.id); return; }
+        found++; if (!r.zotero) { r.zotero = true; newly.push(k + 1); }
         if (m.itemType !== "attachment" && !C.detectType(r.ref)) {
           const f = C.fromZotero(m); r.ref = f.ref; r.type = f.type; r.lang = f.lang; filled++;
         }
       });
-      commit("Zotero 中找到 " + found + " 条，新勾选 " + newly + " 条，补全著录 " + filled + " 条" + (missing.length ? "；第 " + missing.slice(0, 8).join("、") + (missing.length > 8 ? " 等" : "") + " 条已勾选但未匹配到" : ""), true);
+      commit();
+      const seq = id => p.rows.findIndex(r => r.id === id) + 1;
+      const list = a => a.slice(0, 12).join("、") + (a.length > 12 ? " 等 " + a.length + " 条" : "");
+      const lines = ["Zotero 中匹配到 " + found + " / " + p.rows.length + " 条。",
+        newly.length ? "新勾选：第 " + list(newly) + " 条。" : "没有需要新勾选的条目。",
+        filled ? "已用 Zotero 元数据补全著录 " + filled + " 条。" : ""];
+      if (missing.length) lines.push("第 " + list(missing.map(seq)) + " 条已勾选，但在 Zotero 中没找到（可能题名不同，或已从 Zotero 删除）。");
+      const btns = missing.length ? [{ label: "取消这 " + missing.length + " 条勾选", value: "uncheck", danger: true }, { label: "保留", value: "keep", primary: true }] : [{ label: "好的", value: "ok", primary: true }];
+      const a = await ask({ title: "核对 Zotero 完成", message: lines.filter(Boolean).join("\n"), buttons: btns });
+      if (a && a.value === "uncheck") {
+        snapshot(); missing.forEach(id => { const r = rowById(id); if (r) r.zotero = false; });
+        commit("已取消 " + missing.length + " 条 Zotero 勾选", true);
+      }
     } catch (e) { toast("核对失败：" + e.message); }
     finally { btn.disabled = false; btn.textContent = "⟳ 核对 Zotero"; }
   });

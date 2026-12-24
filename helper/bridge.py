@@ -9,7 +9,7 @@
      供管理器生成 GB/T 7714 著录、自动勾选“已导入 Zotero”；
   3. 按茉莉花插件的知网（CNKI）检索流程尝试获取 GB/T 7714 引文。
 
-安全：只监听 127.0.0.1；只读打开 zotero.sqlite（immutable），不写入 Zotero；
+安全：只监听 127.0.0.1；复制 zotero.sqlite 快照后读取，不写入、不锁定 Zotero；
       仅允许本机页面（file:// 、127.0.0.1、localhost）跨域调用。
 仅使用 Python 3.7+ 标准库，无需安装任何依赖。
 """
@@ -20,8 +20,10 @@ import http.cookiejar
 import json
 import os
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -31,7 +33,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = 1
+VERSION = 2
 PORT = int(os.environ.get("REFMGR_PORT", "23121"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -149,29 +151,50 @@ def _read_library(con):
     return out
 
 
-def load_library():
+def _file_sig(path):
+    try:
+        st = os.stat(path)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def load_library(force=False):
+    """读取 Zotero 库的最新快照。
+
+    Zotero 运行时以 WAL 模式写库：新导入的条目先写在 zotero.sqlite-wal 中，
+    主文件要等检查点才更新；且 Zotero 独占锁定数据库，无法直接只读打开。
+    因此这里把 zotero.sqlite 与 zotero.sqlite-wal 复制到临时目录后再读取——
+    既能读到刚导入的文献，又完全不触碰 Zotero 的原始文件。
+    """
     db = os.path.join(zotero_data_dir(), "zotero.sqlite")
     if not os.path.exists(db):
         raise FileNotFoundError("未找到 Zotero 数据库：" + db)
-    st = os.stat(db)
-    sig = (db, st.st_mtime, st.st_size)
+    wal = db + "-wal"
+    sig = (db, _file_sig(db), _file_sig(wal))
     with _lock:
-        if _cache["sig"] == sig:
+        if not force and _cache["sig"] == sig:
             return _cache["items"]
-        uri = "file:" + urllib.parse.quote(db) + "?mode=ro&immutable=1"
         last = None
         for _ in range(3):
+            tmp = tempfile.mkdtemp(prefix="refmgr-zotero-")
             try:
-                con = sqlite3.connect(uri, uri=True, timeout=5)
+                snap = os.path.join(tmp, "zotero.sqlite")
+                shutil.copyfile(db, snap)
+                if os.path.exists(wal):
+                    shutil.copyfile(wal, snap + "-wal")
+                con = sqlite3.connect(snap, timeout=5)
                 try:
                     items = _read_library(con)
                 finally:
                     con.close()
-                _cache.update(sig=sig, items=items)
+                _cache.update(sig=sig, items=items, loadedAt=time.strftime("%H:%M:%S"))
                 return items
-            except sqlite3.DatabaseError as e:
+            except (sqlite3.DatabaseError, OSError) as e:
                 last = e
                 time.sleep(0.4)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
         raise last
 
 
@@ -391,8 +414,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/status":
             info = {"dataDir": zotero_data_dir(), "running": zotero_running()}
             try:
-                info["items"] = len(load_library())
+                items = load_library()
+                info["items"] = sum(1 for it in items if it["itemType"] != "attachment")
                 info["available"] = True
+                info["loadedAt"] = _cache.get("loadedAt")
             except Exception as e:
                 info["available"] = False
                 info["error"] = str(e)
@@ -413,9 +438,16 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         except ValueError:
             return self._json(400, {"ok": False, "error": "invalid json"})
+        if u.path == "/api/shutdown":
+            # 仅供新版助手替换旧实例：必须无 Origin（非浏览器）且带专用请求头
+            if self.headers.get("Origin") or self.headers.get("X-Refmgr-Shutdown") != "1":
+                return self._json(403, {"ok": False, "error": "forbidden"})
+            self._json(200, {"ok": True})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         if u.path == "/api/zotero/match":
             try:
-                items = load_library()
+                items = load_library(force=bool(payload.get("refresh")))
             except Exception as e:
                 return self._json(200, {"ok": False, "error": str(e)})
             out = [match_one(items, q.get("title", ""), q.get("doi", "")) for q in payload.get("queries", [])[:2000]]
@@ -423,14 +455,55 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {"ok": False, "error": "not found"})
 
 
+def _running_version(url):
+    try:
+        with urllib.request.urlopen(url + "api/status", timeout=2) as r:
+            j = json.loads(r.read().decode("utf-8"))
+        return j.get("version", 1) if j.get("app") == "refmgr-bridge" else None
+    except Exception:
+        return None
+
+
+def _bind(url):
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        pass
+    old = _running_version(url)
+    if old is None:
+        print("端口 %d 被其他程序占用。可设置环境变量 REFMGR_PORT 换一个端口。" % PORT)
+        return None
+    if old >= VERSION:
+        print("本地助手已经在运行（版本 %d）。正在直接打开管理器…" % old)
+        return False
+    print("检测到旧版助手（版本 %d）正在运行，正在替换为版本 %d…" % (old, VERSION))
+    try:
+        req = urllib.request.Request(url + "api/shutdown", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "X-Refmgr-Shutdown": "1"})
+        urllib.request.urlopen(req, timeout=3).close()
+    except Exception:
+        pass
+    for _ in range(20):
+        time.sleep(0.25)
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        except OSError:
+            continue
+    print("无法自动关闭旧版助手：请先关闭旧的助手终端窗口，再重新双击启动脚本。")
+    return None
+
+
 def main():
     url = "http://127.0.0.1:%d/" % PORT
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    except OSError:
-        print("端口 %d 已被占用：本地助手可能已经在运行。正在直接打开管理器…" % PORT)
-        if "--no-browser" not in sys.argv:
+    srv = _bind(url)
+    if not srv:
+        if srv is False and "--no-browser" not in sys.argv:
             webbrowser.open(url)
+        if srv is None and "--no-browser" not in sys.argv:
+            try:
+                input("按回车键关闭…")
+            except EOFError:
+                pass
         return
     print("=" * 56)
     print(" 参考文献管理器 · 本地助手 已启动")
