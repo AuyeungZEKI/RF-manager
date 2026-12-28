@@ -60,11 +60,11 @@ input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--accent);
 .menu-pop button:hover{background:var(--hover)}
 .menu-pop .danger-text{color:var(--danger)}
 .table-wrap{flex:1;min-height:0;overflow:auto;position:relative}
-table{width:100%;min-width:1080px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+table{width:100%;min-width:1240px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 thead th{position:sticky;top:0;z-index:3;background:var(--panel-2);color:var(--muted);font-size:12px;font-weight:600;text-align:left;padding:10px 8px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
 td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;background:var(--panel)}
 tbody tr:hover td{background:var(--hover)}
-.c-drag{width:44px}.c-seq{width:56px}.c-check{width:76px}.c-pos{width:250px}.c-lang{width:84px}.c-type{width:150px}.c-act{width:182px}
+.c-drag{width:44px}.c-seq{width:56px}.c-check{width:76px}.c-pos{width:230px}.c-doi{width:180px}.c-lang{width:80px}.c-type{width:150px}.c-act{width:182px}
 th.c-check,th.c-seq,td.c-check,td.c-seq,td.c-drag{text-align:center}
 td.c-seq{font-weight:700;font-variant-numeric:tabular-nums;padding-top:15px}
 td.c-check{padding-top:16px}
@@ -75,6 +75,9 @@ tr.uncited td.c-seq{color:var(--muted)}
 .ref{display:block;width:100%;min-height:36px;resize:vertical;line-height:1.6;field-sizing:content;border-color:transparent;background:transparent;overflow-wrap:anywhere}
 .ref:hover{border-color:var(--line-strong)}
 .ref:focus{background:var(--panel)}
+.doi-in{display:block;width:100%;height:36px;border-color:transparent;background:transparent;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-overflow:ellipsis}
+.doi-in:hover{border-color:var(--line-strong)}
+.doi-in:focus{background:var(--panel);font-size:12px}
 .badge{display:inline-block;margin:4px 0 0 10px;font-size:11px;padding:1px 7px;border-radius:6px;background:var(--warn-soft);color:var(--warn)}
 .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding-top:4px}
 .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent)}
@@ -131,6 +134,8 @@ dialog::backdrop{background:rgba(10,14,22,.5)}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
 .tag-link{font-size:11px;font-weight:600}
 .qi-empty{padding:18px;text-align:center;border:1px dashed var(--line-strong);border-radius:10px}
+.qi-doi{display:flex;align-items:center;gap:8px;margin-top:6px}
+.qi-doi span{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em}
 .num{width:80px}
 .check-label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
 .help ol{margin:0;padding-left:20px;line-height:1.8}
@@ -142,7 +147,7 @@ dialog::backdrop{background:rgba(10,14,22,.5)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:100;display:flex;align-items:center;gap:14px;max-width:calc(100% - 32px);padding:10px 14px;border-radius:10px;background:var(--text);color:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translate(-50%,10px);pointer-events:none;transition:.2s ease}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast button{border:0;background:none;color:var(--accent-soft);font-weight:700;cursor:pointer;padding:0}
-@media (max-width:1300px){.c-drag{width:36px}.c-seq{width:48px}.c-check{width:64px}.c-pos{width:200px}.c-lang{width:76px}.c-type{width:132px}.filters{grid-template-columns:repeat(3,minmax(0,1fr))}.filters .search{grid-column:1/-1}}
+@media (max-width:1500px){.c-drag{width:36px}.c-seq{width:48px}.c-check{width:64px}.c-pos{width:190px}.c-doi{width:150px}.c-lang{width:72px}.c-type{width:132px}.filters{grid-template-columns:repeat(3,minmax(0,1fr))}.filters .search{grid-column:1/-1}}
 @media (max-width:640px){
   .app{height:auto;min-height:100dvh;padding:12px}
   .table-wrap{flex:none;max-height:78dvh}
@@ -213,6 +218,7 @@ dialog::backdrop{background:rgba(10,14,22,.5)}
         <th class="c-drag" aria-label="拖动排序"></th>
         <th class="c-seq">序号</th>
         <th class="c-ref">参考文献</th>
+        <th class="c-doi">DOI</th>
         <th class="c-check">已引用</th>
         <th class="c-pos">引用位置</th>
         <th class="c-check">Zotero</th>
@@ -335,6 +341,8 @@ window.RefCore = (() => {
     }
     return ref;
   }
+  function normalizeDOI(s) { return String(s || "").trim().replace(/^doi[:：]\s*/i, "").replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/[.,;)\]]+$/, ""); }
+  function stripDOI(ref) { return String(ref || "").replace(/\s*DOI:\s*10\.\S+\.?\s*$/i, "").trim(); }
   function detectLang(ref) { const t = extractTitle(ref) || ref; return CJK.test(t) ? "zh" : (/[a-z]/i.test(t) ? "en" : "zh"); }
   function hasLatinTitle(s) { s = String(s || ""); return /[a-z]{3,}/i.test(s) && !CJK.test(s); }
   function guessType(s) {
@@ -424,7 +432,7 @@ window.RefCore = (() => {
       case "EB": r = head + "[EB/OL]. " + (m.container ? m.container + ", " : "") + "(" + (m.date || Y) + ")[" + (m.accessDate || today()) + "]. " + (m.url || "") + "."; return cleanRef(r);
       default: r = head + "[Z]. " + [m.container, pubYear].filter(Boolean).join(", ") + ".";
     }
-    return cleanRef(r) + doi;
+    return cleanRef(r);
   }
   const KIND_TYPE = { J: "J", D: "D", M: "M", MS: "M", C: "C", N: "N", R: "R", S: "S", P: "P", DS: "DS", EB: "EB/OL", Z: "Z" };
   function yearOf(s) { const m = String(s || "").match(/(1[5-9]|20)\d{2}/); return m ? m[0] : ""; }
@@ -440,7 +448,7 @@ window.RefCore = (() => {
       title: f.title || "", container: f.publicationTitle || f.bookTitle || f.proceedingsTitle || f.websiteTitle || f.blogTitle || f.forumTitle || "",
       conference: f.conferenceName || "", year: yearOf(f.date), date: dateOf(f.date), volume: f.volume || "", issue: f.issue || "",
       pages: f.pages || "", publisher: f.publisher || f.university || f.institution || f.issuingAuthority || "", place: f.place || "",
-      edition: f.edition || "", doi: it.doi || "", url: f.url || "", accessDate: dateOf(f.accessDate), number: f.patentNumber || f.reportNumber || f.number || ""
+      edition: f.edition || "", doi: it.doi || f.DOI || "", url: f.url || "", accessDate: dateOf(f.accessDate), number: f.patentNumber || f.reportNumber || f.number || ""
     };
     if (kind === "EB" && !m.container && m.publisher) m.container = m.publisher;
     const ref = formatGBT(m);
@@ -500,7 +508,7 @@ window.RefCore = (() => {
     const best = items.find(it => words(title).join(" ") === words((it.title || [])[0]).join(" ")) || items.find(it => titleMatches(title, (it.title || [])[0]));
     return best ? fromCrossref(best) : null;
   }
-  return { words, norm, stripNumber, detectType, detectLang, extractDOI, extractTitle, hasLatinTitle, guessType, isDoiOnly, splitEntries, parseInput, formatGBT, fromZotero, fromCrossref, normalizeGBT, titleMatches, lookupDOI, searchTitle, fetchJSON, dice };
+  return { words, norm, stripNumber, detectType, normalizeDOI, stripDOI, detectLang, extractDOI, extractTitle, hasLatinTitle, guessType, isDoiOnly, splitEntries, parseInput, formatGBT, fromZotero, fromCrossref, normalizeGBT, titleMatches, lookupDOI, searchTitle, fetchJSON, dice };
 })();
 </script>
 
@@ -541,7 +549,12 @@ window.RefCore = (() => {
       if (ids.length) activeId = ids[0];
       else { const p = makeProfile("默认配置"); profiles[p.id] = p; activeId = p.id; }
     }
-    Object.values(profiles).forEach(p => p.rows.forEach(r => { if (r.lang !== "zh" && r.lang !== "en") r.lang = C.detectLang(r.ref); }));
+    Object.values(profiles).forEach(p => p.rows.forEach(r => {
+      if (r.lang !== "zh" && r.lang !== "en") r.lang = C.detectLang(r.ref);
+      if (typeof r.doi !== "string") r.doi = C.extractDOI(r.ref);
+      if (/\s*DOI:\s*10\./i.test(r.ref)) r.ref = C.stripDOI(r.ref);
+      r.doi = C.normalizeDOI(r.doi);
+    }));
     persist();
   }
   function persist() {
@@ -567,8 +580,8 @@ window.RefCore = (() => {
     commit("已撤销上一步");
   }
   function toConfig(p) {
-    return { schema: "reference-manager-config", version: 3, name: p.name, exportedAt: new Date().toISOString(), positions: p.positions,
-      rows: p.rows.map(r => ({ id: r.id, ref: r.ref, cited: r.cited, positions: r.positions, zotero: r.zotero, lang: r.lang, type: r.type })) };
+    return { schema: "reference-manager-config", version: 4, name: p.name, exportedAt: new Date().toISOString(), positions: p.positions,
+      rows: p.rows.map(r => ({ id: r.id, ref: r.ref, doi: r.doi || "", cited: r.cited, positions: r.positions, zotero: r.zotero, lang: r.lang, type: r.type })) };
   }
   function normalizeConfig(data, fallbackName) {
     const list = Array.isArray(data) ? data : data && data.rows;
@@ -577,7 +590,8 @@ window.RefCore = (() => {
       if (typeof r === "string") r = { ref: r };
       if (!r || typeof r.ref !== "string") throw new Error("存在缺少 ref 字段的条目");
       const type = r.type === "M-CHAPTER" ? "M" : (typeof r.type === "string" ? r.type : C.detectType(r.ref));
-      return { id: r.id ? String(r.id) : uid(), ref: r.ref, cited: !!r.cited, positions: Array.isArray(r.positions) ? r.positions.map(String) : [], zotero: !!r.zotero, lang: normLang(r.lang, r.ref), type };
+      const refText = C.stripDOI(r.ref), doi = C.normalizeDOI(r.doi || C.extractDOI(r.ref));
+      return { id: r.id ? String(r.id) : uid(), ref: refText, doi, cited: !!r.cited, positions: Array.isArray(r.positions) ? r.positions.map(String) : [], zotero: !!r.zotero, lang: normLang(r.lang, r.ref), type };
     });
     const seenIds = new Set();
     rows.forEach(r => { if (seenIds.has(r.id)) r.id = uid(); seenIds.add(r.id); });
@@ -742,7 +756,7 @@ window.RefCore = (() => {
       if (ft !== "all" && r.type !== ft) return false;
       if (fp === "__none" && (r.positions || []).length) return false;
       if (fp !== "all" && fp !== "__none" && !(r.positions || []).includes(fp)) return false;
-      if (q && !(r.ref + " " + typeLabel(r.type) + " " + langLabel(r.lang) + " " + (r.positions || []).join(" ")).toLowerCase().includes(q)) return false;
+      if (q && !(r.ref + " " + (r.doi || "") + " " + typeLabel(r.type) + " " + langLabel(r.lang) + " " + (r.positions || []).join(" ")).toLowerCase().includes(q)) return false;
       return true;
     });
   }
@@ -752,6 +766,7 @@ window.RefCore = (() => {
     return `<td class="c-drag"><span class="handle" title="拖动排序" aria-hidden="true">⋮⋮</span></td>
 <td class="c-seq">${n}</td>
 <td class="c-ref"><textarea class="ref" rows="1" data-act="ref" spellcheck="false" placeholder="输入或粘贴参考文献…" aria-label="第 ${n} 条参考文献">${esc(r.ref)}</textarea><span class="badge"${C.detectType(r.ref) || !r.ref ? " hidden" : ""}>未完整著录</span></td>
+<td class="c-doi"><input type="text" class="doi-in" data-act="doi" value="${esc(r.doi || "")}" placeholder="10.xxxx/…" spellcheck="false" aria-label="第 ${n} 条 DOI" title="${esc(r.doi || "")}"></td>
 <td class="c-check"><input type="checkbox" data-act="cited"${r.cited ? " checked" : ""} aria-label="第 ${n} 条已引用"></td>
 <td class="c-pos"><div class="chips">${chips}<button type="button" class="add-pos" data-act="pos">${pos.length ? "编辑" : "＋ 位置"}</button></div></td>
 <td class="c-check"><input type="checkbox" data-act="zotero"${r.zotero ? " checked" : ""} aria-label="第 ${n} 条已导入 Zotero"></td>
@@ -774,7 +789,7 @@ window.RefCore = (() => {
     els.empty.hidden = vis.length > 0;
     const cnt = f => p.rows.filter(f).length;
     const inc = cnt(r => r.ref && !C.detectType(r.ref));
-    $("#counts").innerHTML = "显示 <b>" + vis.length + "</b> / " + p.rows.length + " 条 · 中文 <b>" + cnt(r => r.lang === "zh") + "</b> · 外文 <b>" + cnt(r => r.lang === "en") + "</b> · 已引用 <b>" + cnt(r => r.cited) + "</b> · 已入 Zotero <b>" + cnt(r => r.zotero) + "</b>" + (inc ? " · 未完整著录 <b>" + inc + "</b>" : "");
+    $("#counts").innerHTML = "显示 <b>" + vis.length + "</b> / " + p.rows.length + " 条 · 中文 <b>" + cnt(r => r.lang === "zh") + "</b> · 外文 <b>" + cnt(r => r.lang === "en") + "</b> · 已引用 <b>" + cnt(r => r.cited) + "</b> · 已入 Zotero <b>" + cnt(r => r.zotero) + "</b>" + (inc ? " · 未完整著录 <b>" + inc + "</b>" : "") + " · 有 DOI <b>" + cnt(r => !!r.doi) + "</b>";
     $("#undo").disabled = !history.length;
     $("#clearFilters").hidden = !filtersActive();
     updateStatus();
@@ -801,7 +816,7 @@ window.RefCore = (() => {
       if (newRows.length === 1 && !newRows[0].ref) tr.querySelector("textarea").focus();
     });
   }
-  const blankRow = () => ({ id: uid(), ref: "", cited: false, positions: [], zotero: false, lang: "zh", type: "" });
+  const blankRow = () => ({ id: uid(), ref: "", doi: "", cited: false, positions: [], zotero: false, lang: "zh", type: "" });
   function reorder(pred, msgDone, msgSame) {
     const p = cur(), next = p.rows.filter(pred).concat(p.rows.filter(r => !pred(r)));
     if (next.every((r, i) => r === p.rows[i])) { toast(msgSame); return; }
@@ -820,21 +835,30 @@ window.RefCore = (() => {
     if (act === "lang") r.lang = e.target.value;
     commit();
   });
-  els.tbody.addEventListener("focusin", e => { if (e.target.dataset.act === "ref") editSnap = { value: e.target.value, state: JSON.stringify({ rows: cur().rows, positions: cur().positions }) }; });
+  els.tbody.addEventListener("focusin", e => { if (e.target.dataset.act === "ref" || e.target.dataset.act === "doi") editSnap = { act: e.target.dataset.act, value: e.target.value, state: JSON.stringify({ rows: cur().rows, positions: cur().positions }) }; });
   els.tbody.addEventListener("input", e => {
-    if (e.target.dataset.act !== "ref") return;
-    const tr = e.target.closest("tr"), r = rowById(tr.dataset.id); if (!r) return;
+    const act = e.target.dataset.act, tr = e.target.closest("tr"), r = tr && rowById(tr.dataset.id); if (!r || (act !== "ref" && act !== "doi")) return;
+    if (act === "doi") { r.doi = e.target.value; e.target.title = e.target.value; clearTimeout(persistTimer); persistTimer = setTimeout(markChanged, 400); return; }
     r.ref = e.target.value; autosize(e.target);
+    const found = C.extractDOI(r.ref);
+    if (found) { r.doi = C.normalizeDOI(found); const di = tr.querySelector('input[data-act="doi"]'); di.value = r.doi; di.title = r.doi; }
     tr.querySelector(".badge").hidden = !r.ref || !!C.detectType(r.ref);
     if (!r.type && C.detectType(r.ref)) { r.type = C.detectType(r.ref); tr.querySelector('select[data-act="type"]').value = r.type; }
     clearTimeout(persistTimer); persistTimer = setTimeout(markChanged, 400);
   });
   els.tbody.addEventListener("focusout", e => {
-    if (e.target.dataset.act !== "ref" || !editSnap) return;
+    if (!editSnap || e.target.dataset.act !== editSnap.act) return;
     if (e.target.value !== editSnap.value) {
       history.push(editSnap.state); $("#undo").disabled = false; clearTimeout(persistTimer);
       const tr = e.target.closest("tr"), r = tr && rowById(tr.dataset.id);
-      if (r && !editSnap.value.trim() && r.ref.trim()) { r.lang = C.detectLang(r.ref); tr.querySelector('select[data-act="lang"]').value = r.lang; }
+      if (editSnap.act === "doi" && r) {
+        r.doi = C.normalizeDOI(r.doi); e.target.value = r.doi; e.target.title = r.doi;
+        if (r.doi && !r.ref.trim()) { r.ref = "待补全：" + r.doi; r.type = r.type || ""; }
+      }
+      if (editSnap.act === "ref" && r) {
+        if (!editSnap.value.trim() && r.ref.trim()) { r.lang = C.detectLang(r.ref); tr.querySelector('select[data-act="lang"]').value = r.lang; }
+        const d = C.extractDOI(r.ref); if (d) { r.doi = C.normalizeDOI(d); const di = tr.querySelector('input[data-act="doi"]'); di.value = r.doi; di.title = r.doi; }
+      }
       markChanged();
     }
     editSnap = null;
@@ -848,7 +872,9 @@ window.RefCore = (() => {
       case "down": moveRow(id, i + 1); break;
       case "insert": insertRows([blankRow()], i + 1, "已在第 " + (i + 2) + " 条插入空行，后续序号已顺延"); break;
       case "cite": {
-        const r = rows[i], text = C.normalizeGBT(r.ref);
+        const r = rows[i];
+        let text = C.normalizeGBT(C.stripDOI(r.ref));
+        if (text && r.doi && !text.toLowerCase().includes(r.doi.toLowerCase())) text = text.replace(/[.]?$/, ".") + " DOI: " + r.doi + ".";
         if (!text) { toast("这一行还没有内容"); break; }
         const ok = await copyText("[" + (i + 1) + "] " + text);
         toast(!ok ? "复制失败，请手动选中文字复制" : C.detectType(r.ref) ? "已复制第 " + (i + 1) + " 条 GB/T 7714 引用" : "已复制第 " + (i + 1) + " 条（尚未完整著录，建议先补全）");
@@ -918,7 +944,7 @@ window.RefCore = (() => {
   function isDup(it) {
     const t = C.norm(it.title || (it.doiOnly ? "" : it.ref)), d = (it.doi || "").toLowerCase();
     return cur().rows.some(r => {
-      if (d && r.ref.toLowerCase().includes(d)) return true;
+      if (d && ((r.doi || "").toLowerCase() === d || r.ref.toLowerCase().includes(d))) return true;
       if (t.length < 4) return false;
       const rt = C.norm(C.extractTitle(r.ref));
       return rt === t || (t.length >= 8 && C.norm(r.ref).includes(t));
@@ -928,6 +954,7 @@ window.RefCore = (() => {
   function parseQuick() {
     qiItems = C.parseInput($("#qiInput").value).map(e => {
       const it = Object.assign({ key: uid(), include: true, zotero: false, link: null, state: e.complete ? "完整著录" : e.doiOnly ? "仅 DOI" : "仅标题" }, e);
+      it.doi = C.normalizeDOI(it.doi);
       it.dup = isDup(it) || e.dupInBatch;
       if (it.dup) it.include = false;
       return it;
@@ -938,23 +965,24 @@ window.RefCore = (() => {
   function renderQuick() {
     const box = $("#qiPreview");
     if (!qiItems.length) { box.innerHTML = '<p class="hint qi-empty">粘贴后，这里会预览识别结果，可逐条修改或取消勾选。</p>'; updateQuickButtons(); return; }
-    box.innerHTML = '<div class="qi-head"><b>识别结果（' + qiItems.length + ' 条）</b><span class="hint">可直接修改文本、语种与类型</span></div>' + qiItems.map(it =>
+    box.innerHTML = '<div class="qi-head"><b>识别结果（' + qiItems.length + ' 条）</b><span class="hint">可直接修改文本、DOI、语种与类型</span></div>' + qiItems.map(it =>
       '<div class="qi-item' + (it.include ? "" : " off") + '" data-key="' + it.key + '">' +
       '<input type="checkbox" data-qi="include"' + (it.include ? " checked" : "") + ' aria-label="包含此条">' +
-      '<div><textarea class="qi-ref" data-qi="ref" rows="1" aria-label="文献内容">' + esc(it.ref) + '</textarea><div class="qi-tags">' +
+      '<div><textarea class="qi-ref" data-qi="ref" rows="1" aria-label="文献内容">' + esc(it.ref) + '</textarea><div class="qi-doi"><span>DOI</span><input type="text" class="doi-in" data-qi="doi" value="' + esc(it.doi || "") + '" placeholder="无 DOI 可留空" spellcheck="false" aria-label="DOI"></div><div class="qi-tags">' +
       '<span class="tag ' + stateClass(it.state) + '">' + esc(it.state) + "</span>" +
       (it.zotero ? '<span class="tag ok">Zotero 已有</span>' : "") +
-      (it.dup ? '<span class="tag warn">可能重复，默认不添加</span>' : "") + (it.doi ? '<span class="tag">DOI</span>' : "") +
+      (it.dup ? '<span class="tag warn">可能重复，默认不添加</span>' : "") +
       (it.link ? '<a class="tag-link" href="' + esc(it.link.href) + '" target="_blank" rel="noopener">' + esc(it.link.label) + " ↗</a>" : "") +
       (it.help ? '<button type="button" class="btn sm" data-qi="help">启动说明</button>' : "") +
       "</div></div>" +
       '<select data-qi="lang" aria-label="语种">' + langOptions(it.lang) + "</select>" +
       '<select data-qi="type" aria-label="文献类型">' + typeOptions(it.type) + "</select></div>").join("");
     if (!fieldSizing) box.querySelectorAll(".qi-ref").forEach(autosize);
+    box.querySelectorAll('.doi-in').forEach(x => { x.style.height = '32px'; x.style.borderColor = 'var(--line-strong)'; x.style.background = 'var(--panel)'; });
     updateQuickButtons();
   }
   function updateQuickButtons() {
-    const n = qiItems.filter(i => i.include && i.ref.trim()).length;
+    const n = qiItems.filter(i => i.include && (i.ref.trim() || (i.doi || "").trim())).length;
     $("#qiAdd").textContent = n ? "添加 " + n + " 条" : "添加";
     $("#qiAdd").disabled = !n || qiBusy;
     $("#qiOnline").disabled = qiBusy || !qiItems.some(needsOnline);
@@ -969,8 +997,13 @@ window.RefCore = (() => {
   let qiTimer = null;
   $("#qiInput").addEventListener("input", () => { clearTimeout(qiTimer); qiTimer = setTimeout(parseQuick, 250); });
   $("#qiPreview").addEventListener("input", e => {
-    const box = e.target.closest(".qi-item"); if (!box || e.target.dataset.qi !== "ref") return;
-    const it = qiItems.find(x => x.key === box.dataset.key); it.ref = e.target.value; autosize(e.target); updateQuickButtons();
+    const box = e.target.closest(".qi-item"); if (!box) return;
+    const it = qiItems.find(x => x.key === box.dataset.key); if (!it) return;
+    if (e.target.dataset.qi === "doi") { it.doi = e.target.value; return; }
+    if (e.target.dataset.qi !== "ref") return;
+    it.ref = e.target.value; autosize(e.target);
+    const d = C.extractDOI(it.ref); if (d) { it.doi = C.normalizeDOI(d); box.querySelector('input[data-qi="doi"]').value = it.doi; }
+    updateQuickButtons();
   });
   $("#qiPreview").addEventListener("change", e => {
     const box = e.target.closest(".qi-item"); if (!box) return;
@@ -978,12 +1011,13 @@ window.RefCore = (() => {
     if (e.target.dataset.qi === "include") { it.include = e.target.checked; box.classList.toggle("off", !it.include); }
     if (e.target.dataset.qi === "type") it.type = e.target.value;
     if (e.target.dataset.qi === "lang") it.lang = e.target.value;
+    if (e.target.dataset.qi === "doi") { it.doi = C.normalizeDOI(e.target.value); e.target.value = it.doi; }
     updateQuickButtons();
   });
   $("#qiPreview").addEventListener("click", e => { if (e.target.closest('[data-qi="help"]')) showHelp(); });
   $("#qiWhere").addEventListener("change", () => { $("#qiAfter").hidden = $("#qiWhere").value !== "after"; });
   function applyResult(it, res, state) {
-    it.ref = res.ref; it.type = res.type; it.lang = res.lang || it.lang; it.doi = res.doi || it.doi;
+    it.ref = C.stripDOI(res.ref); it.type = res.type; it.lang = res.lang || it.lang; it.doi = C.normalizeDOI(res.doi || it.doi);
     it.complete = true; it.state = state; it.link = null; it.help = false;
     it.dup = isDup(Object.assign({}, it, { title: res.title || it.title })); it.include = !it.dup;
   }
@@ -1046,13 +1080,13 @@ window.RefCore = (() => {
     renderQuick();
   });
   $("#qiAdd").addEventListener("click", () => {
-    const pick = qiItems.filter(i => i.include && i.ref.trim()); if (!pick.length) return;
+    const pick = qiItems.filter(i => i.include && (i.ref.trim() || (i.doi || "").trim())); if (!pick.length) return;
     const rows = cur().rows, where = $("#qiWhere").value;
     let at = rows.length;
     if (where === "start") at = 0;
     if (where === "after") at = Math.max(0, Math.min(rows.length, parseInt($("#qiAfter").value, 10) || 0));
     const cited = $("#qiCited").checked;
-    const newRows = pick.map(i => ({ id: uid(), ref: i.ref.trim(), cited, positions: [], zotero: !!i.zotero, lang: i.lang || C.detectLang(i.ref), type: i.type || C.detectType(i.ref) }));
+    const newRows = pick.map(i => { const doi = C.normalizeDOI(i.doi); return { id: uid(), ref: C.stripDOI(i.ref.trim()) || "待补全：" + doi, doi, cited, positions: [], zotero: !!i.zotero, lang: i.lang || C.detectLang(i.ref || doi), type: i.type || C.detectType(i.ref) }; });
     $("#quickDialog").close();
     insertRows(newRows, at, "已新增 " + newRows.length + " 条（第 " + (at + 1) + (newRows.length > 1 ? "–" + (at + newRows.length) : "") + " 条），后续序号已自动更新");
   });
@@ -1071,7 +1105,7 @@ window.RefCore = (() => {
         if (!m) { if (r.zotero) missing.push(r.id); return; }
         found++; if (!r.zotero) { r.zotero = true; newly.push(k + 1); }
         if (m.itemType !== "attachment" && !C.detectType(r.ref)) {
-          const f = C.fromZotero(m); r.ref = f.ref; r.type = f.type; r.lang = f.lang; filled++;
+          const f = C.fromZotero(m); r.ref = C.stripDOI(f.ref); r.type = f.type; r.lang = f.lang; r.doi = r.doi || C.normalizeDOI(f.doi); filled++;
         }
       });
       commit();
@@ -1103,7 +1137,7 @@ window.RefCore = (() => {
   });
   $("#exportCsv").addEventListener("click", () => {
     const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
-    const lines = [["序号", "参考文献", "已引用", "引用位置", "已导入Zotero", "语种", "文献类型"].map(q).join(",")].concat(cur().rows.map((r, i) => [i + 1, r.ref, r.cited ? "是" : "否", (r.positions || []).join(" | "), r.zotero ? "是" : "否", r.lang === "en" ? "外文文献" : "中文文献", typeLabel(r.type)].map(q).join(",")));
+    const lines = [["序号", "参考文献", "DOI", "已引用", "引用位置", "已导入Zotero", "语种", "文献类型"].map(q).join(",")].concat(cur().rows.map((r, i) => [i + 1, r.ref, r.doi || "", r.cited ? "是" : "否", (r.positions || []).join(" | "), r.zotero ? "是" : "否", r.lang === "en" ? "外文文献" : "中文文献", typeLabel(r.type)].map(q).join(",")));
     download(safeName(cur().name) + ".csv", "\ufeff" + lines.join("\n"), "text/csv;charset=utf-8");
   });
   els.search.addEventListener("input", render);
